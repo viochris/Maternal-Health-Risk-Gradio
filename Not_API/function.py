@@ -3,18 +3,17 @@
 # ==============================================================================
 import numpy as np
 import pandas as pd
-import streamlit as st
+import gradio as gr
 import scipy
 import lime
 import lime.lime_tabular
 from datetime import date
 import joblib
 
-@st.cache_resource
 def load_models():
     """
     Loads the trained machine learning model and LIME background data into memory.
-    Uses @st.cache_resource so these heavy files are loaded only once during 
+    In Gradio, placing this at the module level ensures it runs only once upon 
     server startup, preventing redundant memory resets on every UI interaction.
     """
     try:
@@ -25,45 +24,38 @@ def load_models():
         return best_model, lime_training_data, feature_names
         
     # ---------------------------------------------------------
-    # EXCEPTION HANDLING & ERROR ROUTING (STREAMLIT LEVEL)
+    # EXCEPTION HANDLING & ERROR ROUTING (GRADIO LEVEL)
     # ---------------------------------------------------------
     except Exception as e:
         error_type = type(e).__name__
         error_msg = str(e).lower()
         error_raw = str(e)
 
-        st.error("💥 **[CRITICAL FAILURE]** Process aborted during Model Initialization!")
-
         # 1. Handling Missing Files/Features
         if error_type == "FileNotFoundError" or "file" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** Missing required model file. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: Missing required model file. Details: {error_raw}")
 
         # 2. Handling Data Type Mismatches
         elif error_type == "TypeError" or "type" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** Incompatible data type encountered during loading. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: Incompatible data type encountered during loading. Details: {error_raw}")
 
         # 3. Handling Value/Shape Mismatch
         elif error_type == "ValueError" or "value" in error_msg or "shape" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** Array shape or value mismatch in model files. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: Array shape or value mismatch in model files. Details: {error_raw}")
 
         # 4. Handling Corrupted Model Objects
         elif error_type == "AttributeError" or "attribute" in error_msg or "EOFError" in error_type:
-            st.error(f"🚨 **[SYSTEM ERROR] {error_type}:** Model object is corrupted or missing attributes. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[SYSTEM ERROR] {error_type}: Model object is corrupted or missing attributes. Details: {error_raw}")
 
         # 5. Handling Unfitted Models
         elif error_type == "NotFittedError" or "fitted" in error_msg:
-            st.error(f"🚨 **[MODEL ERROR] {error_type}:** Attempting to load an untrained model. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[MODEL ERROR] {error_type}: Attempting to load an untrained model. Details: {error_raw}")
 
         # 6. Fallback for any other unknown errors
         else:
-            st.error(f"🚨 **[UNKNOWN ERROR] {error_type}:** Unexpected failure during execution. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[UNKNOWN ERROR] {error_type}: Unexpected failure during execution. Details: {error_raw}")
 
+# Execute model loading once at the global level
 best_model, lime_training_data, feature_names = load_models()
 
 # ==============================================================================
@@ -104,44 +96,36 @@ def prepare_data(
         return df_testing
 
     # ---------------------------------------------------------
-    # EXCEPTION HANDLING & ERROR ROUTING (STREAMLIT LEVEL)
+    # EXCEPTION HANDLING & ERROR ROUTING (GRADIO LEVEL)
     # ---------------------------------------------------------
     except Exception as e:
         error_type = type(e).__name__
         error_msg = str(e).lower()
         error_raw = str(e)
 
-        st.error("💥 **[CRITICAL FAILURE]** Process aborted during Data Preparation!")
-
         # 1. Handling Missing Columns/Features
         if error_type == "KeyError" or "key" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** Missing required feature/column. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: Missing required feature/column. Details: {error_raw}")
 
         # 2. Handling Data Type Mismatches
         elif error_type == "TypeError" or "type" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** Incompatible data type encountered. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: Incompatible data type encountered. Details: {error_raw}")
 
         # 3. Handling Value/Shape Mismatch
         elif error_type == "ValueError" or "value" in error_msg or "shape" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** Input data shape or value mismatch. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: Input data shape or value mismatch. Details: {error_raw}")
 
         # 4. Handling Corrupted Model Objects
         elif error_type == "AttributeError" or "attribute" in error_msg:
-            st.error(f"🚨 **[SYSTEM ERROR] {error_type}:** Data object is corrupted. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[SYSTEM ERROR] {error_type}: Data object is corrupted. Details: {error_raw}")
 
         # 5. Handling Unfitted Models / State
         elif error_type == "NotFittedError" or "fitted" in error_msg:
-            st.error(f"🚨 **[MODEL ERROR] {error_type}:** Attempting to process with an untrained state. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[MODEL ERROR] {error_type}: Attempting to process with an untrained state. Details: {error_raw}")
 
         # 6. Fallback for any other unknown errors
         else:
-            st.error(f"🚨 **[UNKNOWN ERROR] {error_type}:** Unexpected failure during execution. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[UNKNOWN ERROR] {error_type}: Unexpected failure during execution. Details: {error_raw}")
 
 # ==============================================================================
 # 4. INFERENCE FUNCTION (PREDICTION)
@@ -149,7 +133,7 @@ def prepare_data(
 def predict(df_testing: pd.DataFrame, best_model=best_model, target_labels: list = TARGET_LABELS) -> tuple:
     """
     Executes model inference on the prepared DataFrame.
-    Extracts the predicted class label, overall confidence, and exact probabilities for all 3 risk levels.
+    Extracts the predicted class label, overall confidence, and exact probabilities for all risk levels.
     """
     try:
         # Generate predictions and probabilities using the loaded model
@@ -175,44 +159,36 @@ def predict(df_testing: pd.DataFrame, best_model=best_model, target_labels: list
         return prediction, prediction_conf, low_risk_score, mid_risk_score, high_risk_score
 
     # ---------------------------------------------------------
-    # EXCEPTION HANDLING & ERROR ROUTING (STREAMLIT LEVEL)
+    # EXCEPTION HANDLING & ERROR ROUTING (GRADIO LEVEL)
     # ---------------------------------------------------------
     except Exception as e:
         error_type = type(e).__name__
         error_msg = str(e).lower()
         error_raw = str(e)
 
-        st.error("💥 **[CRITICAL FAILURE]** Process aborted during Model Prediction!")
-
         # 1. Handling Missing Columns/Features
         if error_type == "KeyError" or "key" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** A required data field is missing from the processing pipeline. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: A required data field is missing from the processing pipeline. Details: {error_raw}")
 
         # 2. Handling Data Type Mismatches
         elif error_type == "TypeError" or "type" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** Incorrect data type passed to the processing function. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: Incorrect data type passed to the processing function. Details: {error_raw}")
 
         # 3. Handling Value/Shape Mismatch
         elif error_type == "ValueError" or "value" in error_msg or "shape" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** The input data shape or value does not match the model's requirements. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: The input data shape or value does not match the model's requirements. Details: {error_raw}")
 
         # 4. Handling Corrupted Model Objects
         elif error_type == "AttributeError" or "attribute" in error_msg:
-            st.error(f"🚨 **[SYSTEM ERROR] {error_type}:** Internal model architecture error during prediction (corrupted object). Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[SYSTEM ERROR] {error_type}: Internal model architecture error during prediction (corrupted object). Details: {error_raw}")
 
         # 5. Handling Unfitted Models
         elif error_type == "NotFittedError" or "fitted" in error_msg:
-            st.error(f"🚨 **[MODEL ERROR] {error_type}:** The loaded machine learning model is not trained. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[MODEL ERROR] {error_type}: The loaded machine learning model is not trained. Details: {error_raw}")
 
         # 6. Fallback for any other unknown errors
         else:
-            st.error(f"🚨 **[UNKNOWN ERROR] {error_type}:** An unexpected error occurred during prediction. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[UNKNOWN ERROR] {error_type}: An unexpected error occurred during prediction. Details: {error_raw}")
 
 # ==============================================================================
 # 5. EXPLAINABILITY FUNCTION (LIME)
@@ -256,53 +232,45 @@ def explain(df_testing: pd.DataFrame, feature_names: list = feature_names, best_
         # LIME's explain_instance strictly requires a 1D array for the data_row parameter
         status_data_1d = status_processed[0]
 
-        # Generate the explanation using ONLY the isolated ML model's predict_proba method,
-        # bypassing the full pipeline since the data is already preprocessed.
+        # Generate the explanation using ONLY the isolated ML model's predict_proba method.
+        # Logika dinamis top_labels diaplikasikan agar aman untuk Binary maupun Multi-class
         explanation = explainer.explain_instance(
             data_row=status_data_1d,
             predict_fn=ml_model.predict_proba,
             num_features=10,
-            top_labels=len(target_labels)
+            top_labels=len(target_labels) if len(target_labels) > 2 else 1
         )
         
         return explanation.as_html()
 
     # ---------------------------------------------------------
-    # EXCEPTION HANDLING & ERROR ROUTING (STREAMLIT LEVEL)
+    # EXCEPTION HANDLING & ERROR ROUTING (GRADIO LEVEL)
     # ---------------------------------------------------------
     except Exception as e:
         error_type = type(e).__name__
         error_msg = str(e).lower()
         error_raw = str(e)
 
-        st.error("💥 **[CRITICAL FAILURE]** Process aborted during LIME explanation!")
-
         # 1. Handling Missing Columns/Features
         if error_type == "KeyError" or "key" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** A required data field is missing from the processing pipeline. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: A required data field is missing from the processing pipeline. Details: {error_raw}")
 
         # 2. Handling Data Type Mismatches
         elif error_type == "TypeError" or "type" in error_msg:
-            st.error(f"🚨 **[DATA ERROR] {error_type}:** Incorrect data type passed to the processing function. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[DATA ERROR] {error_type}: Incorrect data type passed to the processing function. Details: {error_raw}")
 
         # 3. Handling LIME Data Mismatch (Crucial for Explainable AI)
         elif error_type == "ValueError" or "value" in error_msg or "shape" in error_msg:
-            st.error(f"🚨 **[LIME ERROR] {error_type}:** The input data shape does not match the LIME background dataset. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[LIME ERROR] {error_type}: The input data shape does not match the LIME background dataset. Details: {error_raw}")
 
         # 4. Handling Corrupted Model/Explainer Objects
         elif error_type == "AttributeError" or "attribute" in error_msg:
-            st.error(f"🚨 **[SYSTEM ERROR] {error_type}:** Internal model architecture error during explanation generation. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[SYSTEM ERROR] {error_type}: Internal model architecture error during explanation generation. Details: {error_raw}")
 
         # 5. Handling Unfitted Models
         elif error_type == "NotFittedError" or "fitted" in error_msg:
-            st.error(f"🚨 **[MODEL ERROR] {error_type}:** The loaded machine learning model is not trained. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[MODEL ERROR] {error_type}: The loaded machine learning model is not trained. Details: {error_raw}")
 
         # 6. Fallback for any other unknown errors
         else:
-            st.error(f"🚨 **[UNKNOWN ERROR] {error_type}:** An unexpected server error occurred during LIME generation. Details: `{error_raw}`")
-            st.stop()
+            raise gr.Error(f"[UNKNOWN ERROR] {error_type}: An unexpected server error occurred during LIME generation. Details: {error_raw}")
