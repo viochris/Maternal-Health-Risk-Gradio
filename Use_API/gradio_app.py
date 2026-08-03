@@ -39,7 +39,7 @@ def process_maternal_health_api(
         }
 
         # Synchronous HTTP POST requests to fetch both prediction metrics and the XAI explanation.
-        response_pred = requests.post(f"{MATERNAL_HEALTH_RISK_BASE_URL}/prediction", data=payload, timeout=15)
+        response_pred = requests.post(f"{MATERNAL_HEALTH_RISK_BASE_URL}/predict", data=payload, timeout=15)
         response_explain = requests.post(f"{MATERNAL_HEALTH_RISK_BASE_URL}/explain", data=payload, timeout=30)
 
         # Execution proceeds strictly only if both API endpoints return a successful 200 OK status.
