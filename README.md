@@ -50,7 +50,8 @@ The model was evaluated against a held-out test dataset ($N = 91$ unique patient
 | 🔄 **Macro Recall** | **63.07%** | Unweighted average sensitivity across all clinical risk classes. |
 | ⚖️ **Macro F1-Score** | **63.13%** | Harmonic mean balancing precision and recall across risk categories. |
 | 📉 **Log Loss** | **0.6590** | Cross-entropy loss measuring model confidence alignment. |
-| 🧪 **Training Cohort** | **$N = 452$** | Unique patient records sourced from the UCI Maternal Health Risk dataset. |
+| 🧪 **Training Set Size** | **$N = 361$** | Records used to fit the model (80% stratified split of the 452 cleaned records). |
+| 🗂️ **Total Cleaned Dataset** | **$N = 452$** | Unique patient records sourced from the UCI Maternal Health Risk dataset, after removing 562 duplicate rows from the 1,014 raw records. |
 
 ### 🔍 Class-Specific Diagnostic Insights
 * 🟢 **Low Risk & 🔴 High Risk Classes**: Exhibit strong linear and non-linear feature separation. Decision boundaries are primarily driven by **Blood Glucose (`BS`)** and **Systolic Blood Pressure (`SystolicBP`)**.
@@ -92,9 +93,11 @@ The system validates incoming numerical vitals using strict clinical input bound
 
 #### 🔄 2. In-Process Inference & Pipeline Mechanics (`function.py`)
 1. **Data Structuring**: Standardizes raw input parameters into a $1 \times 6$ Pandas DataFrame $\mathbf{X}_{\text{raw}} \in \mathbb{R}^{1 \times 6}$ matching training feature vectors.
-2. **Scikit-Learn Pipeline Dissection**: The binary model payload (`best_hp_model.joblib`) contains a multi-stage pipeline:
-   $$\text{Preprocessor} = \text{Pipeline.named\_steps}["\text{Preprocessing}"]$$
-   $$\text{Estimator} = \text{Pipeline.named\_steps}["\text{Model}"]$$
+2. **Scikit-Learn Pipeline Dissection**: The binary model payload (`best_hp_model.joblib`) contains a multi-stage pipeline, dissected as follows:
+   ```python
+   preprocessor = pipeline.named_steps["Preprocessing"]
+   estimator = pipeline.named_steps["Model"]
+   ```
 3. **Probability Evaluation**:
    * Generates target label prediction $\hat{y} \in \{0, 1, 2\} \implies \{\text{Low Risk}, \text{Mid Risk}, \text{High Risk}\}$.
    * Derives class distribution vector $\mathbf{P} = [p_{\text{low}}, p_{\text{mid}}, p_{\text{high}}]$.
@@ -247,7 +250,7 @@ python gradio_app.py
 ### 🩺 Runtime & Clinical Domain Limitations
 
 #### 1. Geographic & Demographic Sample Constraints
-* Model training is anchored on $N = 452$ records collected from rural clinical sites in Bangladesh. Feature distributions (e.g., physiological baselines for blood pressure and glucose) may not generalize to wider international demographic profiles or alternative clinical contexts.
+* The model's underlying dataset is anchored on 452 total unique records collected from rural clinical sites in Bangladesh (361 of which were used for training). Feature distributions (e.g., physiological baselines for blood pressure and glucose) may not generalize to wider international demographic profiles or alternative clinical contexts.
 
 #### 2. Mid-Risk Decision Boundary Ambiguity
 * The CatBoost estimator exhibits notable classification error on the "Mid Risk" class ($F_1 \approx 0.29$). Intermediate clinical vitals frequently overlap with lower High-Risk or upper Low-Risk distributions, creating sensitivity gaps for mid-tier risk patient classification.
