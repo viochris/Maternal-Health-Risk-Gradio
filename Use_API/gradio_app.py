@@ -176,7 +176,6 @@ app = gr.Interface(
     
     title="🩺 Maternal Health Dashboard",
     description="Input the patient's clinical metrics below. Our Machine Learning model will evaluate the data to predict potential maternal health risks, ensuring timely and accurate medical insights.",
-    theme=gr.themes.Soft(),
     flagging_mode="never"
 )
 
@@ -186,5 +185,6 @@ if __name__ == "__main__":
         server_name="0.0.0.0",
         server_port=int(os.environ.get("PORT", 7860)),
         root_path="",
-        show_error=True
+        show_error=True,
+        theme=gr.themes.Soft()
     )
