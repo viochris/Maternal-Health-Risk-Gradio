@@ -17,12 +17,15 @@ import gradio as gr
 # ==============================================================================
 # 1. MODEL LOADING
 # ==============================================================================
+# Resolve model directory relative to this file, with fallback to parent directory
 _HERE = Path(__file__).resolve().parent
 MODEL_DIR = (
     _HERE / "Maternal-Health-Risk-Model"
     if (_HERE / "Maternal-Health-Risk-Model").exists()
     else _HERE.parent / "Maternal-Health-Risk-Model"
 )
+
+
 def load_models():
     """
     Loads the trained machine learning model, LIME background data, and feature names into memory.
