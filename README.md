@@ -201,7 +201,7 @@ flowchart TD
 
 | Layer | Library / Version | Role in This Repository |
 | :--- | :--- | :--- |
-| **UI Framework** | `gradio==6.34.0`, `spaces==0.53.0` | Builds `gr.Interface`, input bounds, `gr.Label`, `gr.Error`, and HF Spaces compatibility |
+| **UI Framework** | `gradio==6.34.0`, `spaces==0.52.1` | Builds `gr.Interface`, input bounds, `gr.Label`, `gr.Error`, and HF Spaces compatibility |
 | **HTTP Client** | `requests==2.34.2` | Sends synchronous form-encoded POST requests in `Use_API/gradio_app.py` |
 | **Data Processing** | `pandas==3.1.2`, `numpy==2.6.0`, `scipy==1.18.1` | Constructs single-row DataFrames and handles numeric arrays |
 | **ML Pipeline** | `scikit-learn==1.6.1`, `imbalanced-learn==0.14.2`, `catboost==1.2.10`, `xgboost==3.5.0` | Unpickles and executes the serialized 3-class CatBoost pipeline |
