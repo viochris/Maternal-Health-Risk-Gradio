@@ -7,6 +7,7 @@ import os
 
 # --- Web Interface Framework ---
 import gradio as gr
+import spaces
 
 # --- Local Module Imports ---
 # External module containing pre-trained pipelines, feature preparation,
@@ -17,6 +18,7 @@ from function import explain, predict, prepare_data
 # ==============================================================================
 # 1. MAIN PROCESSING FUNCTION (GRADIO WRAPPER)
 # ==============================================================================
+@spaces.GPU
 def process_maternal_health(
     age: int,
     systolic_bp: int,

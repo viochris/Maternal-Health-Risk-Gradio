@@ -8,6 +8,7 @@ import os
 # --- Third-Party Libraries ---
 import gradio as gr
 import requests
+import spaces
 
 
 # ==============================================================================
@@ -20,6 +21,7 @@ MATERNAL_HEALTH_RISK_BASE_URL = "https://silvio0-maternal-health-api.hf.space"
 # ==============================================================================
 # 2. MAIN PROCESSING FUNCTION (API WRAPPER)
 # ==============================================================================
+@spaces.GPU
 def process_maternal_health_api(
     age: int,
     systolic_bp: int,
