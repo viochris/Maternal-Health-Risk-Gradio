@@ -1,19 +1,24 @@
 # ==============================================================================
-# 1. IMPORT NECESSARY LIBRARIES
+# 0. REQUIRED LIBRARIES & DEPENDENCIES
 # ==============================================================================
-import os
+# --- Standard Libraries ---
 import html
+import os
+
+# --- Third-Party Libraries ---
 import gradio as gr
 import requests
 
+
 # ==============================================================================
-# 2. GLOBAL CONFIGURATION
+# 1. GLOBAL CONFIGURATION
 # ==============================================================================
 # Endpoint URL pointing to the deployed FastAPI backend handling the ML inference.
 MATERNAL_HEALTH_RISK_BASE_URL = "https://silvio0-maternal-health-api.hf.space"
 
+
 # ==============================================================================
-# 3. MAIN PROCESSING FUNCTION (API WRAPPER)
+# 2. MAIN PROCESSING FUNCTION (API WRAPPER)
 # ==============================================================================
 def process_maternal_health_api(
     age: int,
@@ -21,7 +26,7 @@ def process_maternal_health_api(
     diastolic_bp: int,
     blood_glucose: float,
     body_temp: float,
-    heart_rate: int
+    heart_rate: int,
 ) -> tuple:
     """
     Intermediary client layer mapping UI inputs to the remote FastAPI server.
@@ -35,15 +40,25 @@ def process_maternal_health_api(
             "diastolic_bp": diastolic_bp,
             "blood_glucose": blood_glucose,
             "body_temp": body_temp,
-            "heart_rate": heart_rate
+            "heart_rate": heart_rate,
         }
 
         # Synchronous HTTP POST requests to fetch both prediction metrics and the XAI explanation.
-        response_pred = requests.post(f"{MATERNAL_HEALTH_RISK_BASE_URL}/predict", data=payload, timeout=15)
-        response_explain = requests.post(f"{MATERNAL_HEALTH_RISK_BASE_URL}/explain", data=payload, timeout=30)
+        response_pred = requests.post(
+            f"{MATERNAL_HEALTH_RISK_BASE_URL}/predict",
+            data=payload,
+            timeout=15,
+        )
+        response_explain = requests.post(
+            f"{MATERNAL_HEALTH_RISK_BASE_URL}/explain",
+            data=payload,
+            timeout=30,
+        )
 
         # Execution proceeds strictly only if both API endpoints return a successful 200 OK status.
-        if (response_pred and response_pred.status_code == 200) and (response_explain and response_explain.status_code == 200):
+        if (response_pred and response_pred.status_code == 200) and (
+            response_explain and response_explain.status_code == 200
+        ):
             pred_data = response_pred.json()
             explain_data = response_explain.json()
 
@@ -57,21 +72,27 @@ def process_maternal_health_api(
             mid_risk_score = pred_data.get("mid_risk_score")
             high_risk_score = pred_data.get("high_risk_score")
 
-            # Validating against None guarantees that a probability score of precisely 0.0 
+            # Validating against None guarantees that a probability score of precisely 0.0
             # is not falsely flagged as a missing metric by Python's truthiness rules.
-            if not all([prediction, prediction_conf, low_risk_score is not None, mid_risk_score is not None, high_risk_score is not None]):
+            if not all([
+                prediction,
+                prediction_conf,
+                low_risk_score is not None,
+                mid_risk_score is not None,
+                high_risk_score is not None,
+            ]):
                 raise gr.Error("🚨 [API ERROR] The API returned an incomplete set of prediction metrics.")
 
             # Conversion to native Python float ensures Gradio's JSON serialization operates without errors.
             prob_dict = {
                 "Low Risk": float(round(low_risk_score, 4)),
                 "Mid Risk": float(round(mid_risk_score, 4)),
-                "High Risk": float(round(high_risk_score, 4))
+                "High Risk": float(round(high_risk_score, 4)),
             }
 
             if not explain_data:
                 raise gr.Error("🚨 [API ERROR] The explanation endpoint returned an empty JSON payload.")
-            
+
             html_data = explain_data.get("explanation_html", "")
             if not html_data:
                 raise gr.Error("🚨 [EXPLANATION ERROR] The API failed to provide the LIME HTML structure.")
@@ -86,11 +107,11 @@ def process_maternal_health_api(
                 .lime-table th, .lime-table td { border-color: #444444 !important; }
             </style>
             """
-            
+
             # String concatenation prepending the custom CSS directly into the raw HTML string.
             html_data = dark_mode_css + html_data
 
-            # html.escape ensures raw HTML strings are safely embedded inside an iframe's srcdoc 
+            # html.escape ensures raw HTML strings are safely embedded inside an iframe's srcdoc
             # attribute without breaking the document structure or triggering Gradio's security filters.
             escaped_lime = html.escape(html_data)
 
@@ -115,29 +136,32 @@ def process_maternal_health_api(
         # Explicit error routing for non-200 HTTP responses to pinpoint network or server rejections.
         else:
             if not response_pred or response_pred.status_code != 200:
-                status = response_pred.status_code if response_pred else "Unknown"
+                status = response_pred.status_code if response_pred is not None else "Unknown"
                 raise gr.Error(f"🚨 [API ERROR] Prediction server rejected the request. Status Code: {status}")
             elif not response_explain or response_explain.status_code != 200:
-                status = response_explain.status_code if response_explain else "Unknown"
+                status = response_explain.status_code if response_explain is not None else "Unknown"
                 raise gr.Error(f"🚨 [API ERROR] Explanation server rejected the request. Status Code: {status}")
-    
+
     # ---------------------------------------------------------
     # EXCEPTION HANDLING & ERROR ROUTING (NETWORK/API LEVEL)
     # ---------------------------------------------------------
-    
+    # Pass through intentional Gradio UI errors without re-wrapping them as unknown errors.
+    except gr.Error:
+        raise
+
     # 1. Handling dead connections (Server offline, DNS failure, etc.)
     except requests.exceptions.ConnectionError:
         raise gr.Error("🚨 [NETWORK ERROR] Failed to connect to the FastAPI server. Please verify the URL or server status.")
-    
+
     # 2. Handling requests that exceed the specified timeout thresholds
     except requests.exceptions.Timeout:
         raise gr.Error("🚨 [TIMEOUT ERROR] The API request exceeded the maximum allowed time and was aborted.")
-    
+
     # 3. Handling responses that are not valid JSON (e.g., HTML error pages like 502 Bad Gateway)
     except requests.exceptions.JSONDecodeError:
         raise gr.Error("🚨 [DATA ERROR] Received an invalid JSON response from the server. The API might be returning an HTML error page.")
-    
-    # 4, 5, 6. Fallback block parsing specific dictionary/type logic errors during payload extraction
+
+    # 4. Fallback block parsing specific dictionary/type logic errors during payload extraction
     except Exception as e:
         error_type = type(e).__name__
         error_msg = str(e).lower()
@@ -150,12 +174,12 @@ def process_maternal_health_api(
         else:
             raise gr.Error(f"🚨 [UNKNOWN ERROR] {error_type}: An unexpected system error occurred. Details: {error_raw}")
 
+
 # ==============================================================================
-# 4. GRADIO INTERFACE SETUP & LAUNCH
+# 3. GRADIO INTERFACE SETUP & LAUNCH
 # ==============================================================================
 app = gr.Interface(
-    fn = process_maternal_health_api,
-    
+    fn=process_maternal_health_api,
     # Input component instances mapping individual clinical features to numerical fields.
     inputs=[
         gr.Number(label="Patient Age (Years)", value=25, minimum=10, maximum=70),
@@ -163,20 +187,23 @@ app = gr.Interface(
         gr.Number(label="Diastolic BP (mmHg)", value=80, minimum=49, maximum=100),
         gr.Number(label="Blood Glucose (mmol/L)", value=7.5, minimum=6.0, maximum=19.0),
         gr.Number(label="Body Temperature (°F)", value=98.6, minimum=98.0, maximum=103.0),
-        gr.Number(label="Heart Rate (BPM)", value=75, minimum=60, maximum=90)
+        gr.Number(label="Heart Rate (BPM)", value=75, minimum=60, maximum=90),
     ],
-    
     # Output component instances mapping prediction attributes to visual UI widgets.
     outputs=[
         gr.Textbox(label="🎉 Predicted Risk Level"),
         gr.Textbox(label="🤖 Model Confidence Score"),
         gr.Label(label="📊 Probability Breakdown"),
-        gr.HTML(label="🧠 Explainable AI Breakdown")
+        gr.HTML(label="🧠 Explainable AI Breakdown"),
     ],
-    
     title="🩺 Maternal Health Dashboard",
-    description="Input the patient's clinical metrics below. Our Machine Learning model will evaluate the data to predict potential maternal health risks, ensuring timely and accurate medical insights.",
-    flagging_mode="never"
+    description=(
+        "Input the patient's clinical metrics below. Our Machine Learning model will evaluate "
+        "the data to predict potential maternal health risks, ensuring timely and accurate medical insights.\n\n"
+        "> ⚠️ This is a technical demonstration and not a medical diagnosis. "
+        "For any concern during pregnancy, contact a doctor or midwife."
+    ),
+    flagging_mode="never",
 )
 
 # Server execution binding to environmental configuration for deployment compatibility.
@@ -186,5 +213,5 @@ if __name__ == "__main__":
         server_port=int(os.environ.get("PORT", 7860)),
         root_path="",
         show_error=True,
-        theme=gr.themes.Soft()
+        theme=gr.themes.Soft(),
     )
