@@ -1,19 +1,23 @@
 # ==============================================================================
-# 1. IMPORT NECESSARY LIBRARIES
+# 0. REQUIRED LIBRARIES & DEPENDENCIES
 # ==============================================================================
+# --- Third-Party Libraries ---
+import joblib
+import lime.lime_tabular
 import numpy as np
 import pandas as pd
-import gradio as gr
-import scipy
-import lime
-import lime.lime_tabular
-from datetime import date
-import joblib
 
+# --- Web Interface Framework ---
+import gradio as gr
+
+
+# ==============================================================================
+# 1. MODEL LOADING
+# ==============================================================================
 def load_models():
     """
-    Loads the trained machine learning model and LIME background data into memory.
-    In Gradio, placing this at the module level ensures it runs only once upon 
+    Loads the trained machine learning model, LIME background data, and feature names into memory.
+    In Gradio, placing this at the module level ensures it runs only once upon
     server startup, preventing redundant memory resets on every UI interaction.
     """
     try:
@@ -22,7 +26,7 @@ def load_models():
         feature_names = joblib.load("Maternal-Health-Risk-Model/feature_names.joblib")
 
         return best_model, lime_training_data, feature_names
-        
+
     # ---------------------------------------------------------
     # EXCEPTION HANDLING & ERROR ROUTING (GRADIO LEVEL)
     # ---------------------------------------------------------
@@ -55,8 +59,10 @@ def load_models():
         else:
             raise gr.Error(f"[UNKNOWN ERROR] {error_type}: Unexpected failure during execution. Details: {error_raw}")
 
+
 # Execute model loading once at the global level
 best_model, lime_training_data, feature_names = load_models()
+
 
 # ==============================================================================
 # 2. GLOBAL CONFIGURATION
@@ -65,6 +71,7 @@ RANDOM_SEED = 42
 TARGET_LABELS = ["low risk", "mid risk", "high risk"]
 num_columns = ["Age", "SystolicBP", "DiastolicBP", "BS", "BodyTemp", "HeartRate"]
 cat_columns = ["RiskLevel"]
+
 
 # ==============================================================================
 # 3. DATA PREPARATION FUNCTIONS (FEATURE ENGINEERING)
@@ -75,14 +82,14 @@ def prepare_data(
     diastolic_bp: int,
     blood_glucose: float,
     body_temp: float,
-    heart_rate: int
+    heart_rate: int,
 ) -> pd.DataFrame:
     """
     Transforms raw patient health input parameters into a structured Pandas DataFrame.
     Prepares the data exactly as required by the preprocessing pipeline.
     """
     try:
-        # Pandas requires scalar values to be wrapped in iterables (like lists) 
+        # Pandas requires scalar values to be wrapped in iterables (like lists)
         # to construct a DataFrame successfully when an explicit index is not provided.
         df_testing = pd.DataFrame({
             "Age": [age],
@@ -90,9 +97,9 @@ def prepare_data(
             "DiastolicBP": [diastolic_bp],
             "BS": [blood_glucose],
             "BodyTemp": [body_temp],
-            "HeartRate": [heart_rate]
+            "HeartRate": [heart_rate],
         })
-        
+
         return df_testing
 
     # ---------------------------------------------------------
@@ -127,10 +134,15 @@ def prepare_data(
         else:
             raise gr.Error(f"[UNKNOWN ERROR] {error_type}: Unexpected failure during execution. Details: {error_raw}")
 
+
 # ==============================================================================
 # 4. INFERENCE FUNCTION (PREDICTION)
 # ==============================================================================
-def predict(df_testing: pd.DataFrame, best_model=best_model, target_labels: list = TARGET_LABELS) -> tuple:
+def predict(
+    df_testing: pd.DataFrame,
+    best_model=best_model,
+    target_labels: list = TARGET_LABELS,
+) -> tuple:
     """
     Executes model inference on the prepared DataFrame.
     Extracts the predicted class label, overall confidence, and exact probabilities for all risk levels.
@@ -139,23 +151,23 @@ def predict(df_testing: pd.DataFrame, best_model=best_model, target_labels: list
         # Generate predictions and probabilities using the loaded model
         y_pred = best_model.predict(df_testing)
         y_pred_proba = best_model.predict_proba(df_testing)
-        
-        # Bulletproof flattening: Different model libraries (like XGBoost vs CatBoost) 
+
+        # Bulletproof flattening: Different model libraries (like XGBoost vs CatBoost)
         # return arrays in different dimensions (1D vs 2D). Flattening ensures consistent extraction.
         y_pred_flat = np.array(y_pred).flatten()
-        
+
         # Extract specific values for the single patient instance (index 0)
         pred_index = int(y_pred_flat[0])
         prediction = target_labels[pred_index]
-        
+
         # Extract the highest probability (confidence score) and format it as a percentage string (e.g., "95.5%")
         prediction_conf = ((y_pred_proba.max(axis=1) * 100).round(2).astype(str) + "%")[0]
-        
+
         # Extract the raw floating-point probabilities for each specific risk level class for granular UI display
-        low_risk_score  = y_pred_proba[:, 0].astype(float)[0]
-        mid_risk_score  = y_pred_proba[:, 1].astype(float)[0]
+        low_risk_score = y_pred_proba[:, 0].astype(float)[0]
+        mid_risk_score = y_pred_proba[:, 1].astype(float)[0]
         high_risk_score = y_pred_proba[:, 2].astype(float)[0]
-        
+
         return prediction, prediction_conf, low_risk_score, mid_risk_score, high_risk_score
 
     # ---------------------------------------------------------
@@ -190,16 +202,24 @@ def predict(df_testing: pd.DataFrame, best_model=best_model, target_labels: list
         else:
             raise gr.Error(f"[UNKNOWN ERROR] {error_type}: An unexpected error occurred during prediction. Details: {error_raw}")
 
+
 # ==============================================================================
 # 5. EXPLAINABILITY FUNCTION (LIME)
 # ==============================================================================
-def explain(df_testing: pd.DataFrame, feature_names: list = feature_names, best_model=best_model, X_train_processed: np.ndarray=lime_training_data, target_labels: list = TARGET_LABELS, random_seed: int = RANDOM_SEED) -> str:
+def explain(
+    df_testing: pd.DataFrame,
+    feature_names: list = feature_names,
+    best_model=best_model,
+    X_train_processed: np.ndarray = lime_training_data,
+    target_labels: list = TARGET_LABELS,
+    random_seed: int = RANDOM_SEED,
+) -> str:
     """
     Generates a LIME (Local Interpretable Model-agnostic Explanations) HTML output.
-    Bypasses background data transformation as X_train_processed is already encoded.
+    Inverse-transforms the scaled background data so explanations are displayed in original units.
     """
     try:
-        # Isolate the preprocessing step and model from the pipeline 
+        # Isolate the preprocessing step and model from the pipeline
         # to process background data and predictions separately for LIME compatibility.
         preprocessor = best_model.named_steps["Preprocessing"]
         ml_model = best_model.named_steps["Model"]
@@ -232,7 +252,7 @@ def explain(df_testing: pd.DataFrame, feature_names: list = feature_names, best_
             num_features=10,
             top_labels=len(target_labels) if len(target_labels) > 2 else 1,
         )
-        
+
         return explanation.as_html()
 
     # ---------------------------------------------------------
