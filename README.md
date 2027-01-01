@@ -1,11 +1,11 @@
 # 🩺 Maternal Health Risk Predictor | Dual-Architecture Gradio & LIME XAI
 
-![Python](https://img.shields.io/badge/Python-3.8%2B-blue?style=flat&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12%2B-blue?style=flat&logo=python&logoColor=white)
 ![Gradio](https://img.shields.io/badge/Gradio-6.34.0-orange?style=flat&logo=gradio&logoColor=white)
 ![CatBoost](https://img.shields.io/badge/CatBoost-1.2.10-yellowgreen?style=flat)
 ![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.6.1-F7931E?style=flat&logo=scikit-learn&logoColor=white)
 ![LIME](https://img.shields.io/badge/XAI-LIME-green?style=flat)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.95%2B-009688?style=flat&logo=fastapi&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Client-009688?style=flat&logo=fastapi&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Hugging%20Face%20Spaces-FFD21E?style=flat&logo=huggingface&logoColor=black)](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-direct)
 
@@ -249,7 +249,7 @@ No database, user account, payment plan, or external LLM API key is required to 
 ## 💻 Installation & Reproduction Steps
 
 ### 📋 Prerequisites
-* **Python 3.8 or newer** (Python 3.10 to 3.12 recommended) with `pip`. Using a virtual environment is recommended because serialized scikit-learn and CatBoost pipelines require matching package versions (`scikit-learn==1.6.1`, `catboost==1.2.10`, `joblib==1.6.0`) to unpickle cleanly without errors or silent incompatibility warnings.
+* **Python 3.12 or newer** (the pinned NumPy and SciPy versions do not install on older releases) with `pip`. Using a virtual environment is recommended because serialized scikit-learn and CatBoost pipelines require matching package versions (`scikit-learn==1.6.1`, `catboost==1.2.10`, `joblib==1.6.0`) to unpickle cleanly without errors or silent incompatibility warnings.
 * **No dataset download or API key is required** to run `Not_API/gradio_app.py`. All three model artifacts (`best_hp_model.joblib`, `feature_names.joblib`, and `lime_training_data.npy`) are already committed inside `Maternal-Health-Risk-Model/`, so live inference and original-unit LIME explanations work immediately once the pinned dependencies are installed in your virtual environment.
 
 ### 🛠️ Run Locally
