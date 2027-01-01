@@ -71,7 +71,7 @@ Implementing both `Not_API/` and `Use_API/` inside one repository also makes dep
 | **Handling missing files or offline backend servers** | Met | Structured `gr.Error` routing for every local and HTTP failure mode | Replaces raw Python tracebacks with clear diagnostic banners |
 | **Processing batches of patients via CSV upload** | Not met | Single-patient manual form only (`N=1`) | Batch screening and export are documented as future work |
 
-Together, these pieces make the repository a practical blueprint for pairing interpretable tabular machine learning with Gradio's interface model while staying honest about the limits separating a portfolio demo from a clinical production system.
+Together, these pieces make the repository a practical blueprint for pairing interpretable tabular machine learning with Gradio's interface model. Reviewers can inspect how the exact same 3-class CatBoost pipeline behaves across both local execution and a decoupled REST client, see how dark-mode D3.js explanations are embedded safely inside an escaped iframe, and read honest documentation about the limits separating a portfolio demo from a clinical production system.
 
 ---
 
@@ -142,7 +142,7 @@ Both deployment editions target the exact same hyperparameter-tuned **3-class Ca
 | **Log Loss** | **0.6590** | Cross-entropy loss measuring probability alignment |
 
 * **Low Risk & High Risk Classes:** Show clearer separation across the feature space, driven heavily by **Blood Glucose (`BS`)** and **Systolic Blood Pressure (`SystolicBP`)**. Both extreme tiers behave far more consistently than the intermediate category when vital signs move sharply outside baseline ranges.
-* **Mid Risk Class (`F1 ≈ 0.29`):** Remains the hardest class to separate because intermediate vital signs overlap heavily with upper Low-Risk and lower High-Risk records. Reporting macro precision, recall, and F1 keeps that limitation visible alongside overall accuracy.
+* **Mid Risk Class (`F1 ≈ 0.29`):** Remains the hardest class to separate because intermediate vital signs overlap heavily with upper Low-Risk and lower High-Risk records. Even modest shifts in age, blood pressure, or blood glucose can move a borderline profile across class boundaries, which is why reporting macro precision, recall, and F1 alongside overall accuracy is essential instead of letting the `71.00%` headline score hide weaker mid-tier reliability.
 
 ---
 
@@ -219,7 +219,7 @@ flowchart TD
 | **Legacy FastAPI Space** | Target URL for `Use_API/gradio_app.py` | Currently inactive (`HTTP 404`); point to your own API to run live |
 | **GitHub** | Source control for code, artifacts, and screenshots | Git only when cloning locally |
 
-No database, user account, payment plan, or external LLM API key is required to run the monolithic edition. Submitted vital signs are processed solely in memory to generate a single response and are not logged or persisted by the application.
+No database, user account, payment plan, or external LLM API key is required to run the monolithic edition. Submitted vital signs are processed solely in memory to generate a single response and are not logged or persisted by the application. Setting `flagging_mode="never"` also ensures Gradio never writes user-entered health measurements into local flagging CSV files, which keeps the runtime footprint minimal and avoids leaving stray data behind between test runs.
 
 ---
 
@@ -250,7 +250,7 @@ No database, user account, payment plan, or external LLM API key is required to 
 
 ### 📋 Prerequisites
 * **Python 3.8 or newer** (Python 3.10 to 3.12 recommended) with `pip`. Using a virtual environment is recommended because serialized scikit-learn and CatBoost pipelines require matching package versions (`scikit-learn==1.6.1`, `catboost==1.2.10`, `joblib==1.6.0`) to unpickle cleanly without errors or silent incompatibility warnings.
-* **No dataset download or API key is required** to run `Not_API/gradio_app.py`. All three model artifacts are already included inside `Maternal-Health-Risk-Model/`, so live inference works immediately once dependencies are installed.
+* **No dataset download or API key is required** to run `Not_API/gradio_app.py`. All three model artifacts (`best_hp_model.joblib`, `feature_names.joblib`, and `lime_training_data.npy`) are already committed inside `Maternal-Health-Risk-Model/`, so live inference and original-unit LIME explanations work immediately once the pinned dependencies are installed in your virtual environment.
 
 ### 🛠️ Run Locally
 
@@ -283,7 +283,7 @@ pip install -r requirements.txt
 ```bash
 python Not_API/gradio_app.py
 ```
-Open `http://127.0.0.1:7860` in your browser. Because `Not_API/function.py` resolves `Maternal-Health-Risk-Model/` relative to its own file path via `Path(__file__).resolve().parent.parent`, this also works if you first run `cd Not_API` and then `python gradio_app.py`.
+Open `http://127.0.0.1:7860` in your browser to access the local Gradio interface. Because `Not_API/function.py` resolves `Maternal-Health-Risk-Model/` relative to its own file path via `Path(__file__).resolve().parent.parent`, the command works reliably from the repository root as well as if you first run `cd Not_API` and then `python gradio_app.py`. The model loads once during startup, so repeated test submissions respond quickly after the page initializes.
 
 **Option B: Decoupled Microservice Client App (Architectural Demo)**
 ```bash
@@ -308,8 +308,8 @@ Optionally set `export PORT=7860` before launching. Note that `MATERNAL_HEALTH_R
 ## 💪 Strengths
 * **Readable original-unit LIME explanations.** Inverse-transforming the background data before constructing `LimeTabularExplainer` means feature thresholds appear in intuitive clinical units (`mmHg`, `mmol/L`, `°F`) rather than opaque standardized z-scores, which makes local explanations far easier to review and explain.
 * **Clean architectural comparison in Gradio.** Keeping both a monolithic direct engine (`Not_API/`) and a decoupled REST client (`Use_API/`) over identical inputs and outputs illustrates real deployment trade-offs in dependency footprint, latency, error handling, and iframe isolation inside a single repository.
-* **Safe, themed D3.js rendering.** Escaping LIME HTML with `html.escape()` inside a sandboxed `<iframe srcdoc>` plus targeted dark-mode CSS overrides ensures interactive visualizations render crisply without tripping Gradio's script sanitization rules.
-* **Portable, zero-key reproducibility.** Dynamic `MODEL_DIR` resolution via `pathlib.Path`, pinned `requirements.txt`, and committed model artifacts let anyone clone and launch the working monolithic app in minutes from either the repository root or `Not_API/`.
+* **Safe, themed D3.js rendering.** Escaping LIME HTML with `html.escape()` inside a sandboxed `<iframe srcdoc>` plus targeted dark-mode CSS overrides ensures interactive visualizations render crisply without tripping Gradio's script sanitization rules. Keeping the styling transparent inside the iframe also lets it inherit the surrounding dark card seamlessly, preventing unreadable black-on-dark labels or jarring white boxes around the chart.
+* **Portable, zero-key reproducibility.** Dynamic `MODEL_DIR` resolution via `pathlib.Path`, pinned `requirements.txt`, and committed model artifacts let anyone clone and launch the working monolithic app in minutes from either the repository root or `Not_API/`. There are no external credentials to provision, no separate dataset downloads required for inference, and no manual path edits needed before testing predictions locally.
 
 ---
 
@@ -318,14 +318,14 @@ Optionally set `export PORT=7860` before launching. Note that `MATERNAL_HEALTH_R
 ### 🏗️ Architectural Limitations
 * **Inactive legacy backend & gated client Space.** The remote FastAPI backend referenced by `Use_API/gradio_app.py` (`https://silvio0-maternal-health-api.hf.space`) currently returns `HTTP 404`, and the `Silvio0/maternal-risk-gradio-use-api` Hugging Face Space is not publicly accessible (`HTTP 401`). Only the monolithic `Not_API/` Space is actively running live inference.
 * **Code duplication across editions.** Dark-mode CSS overrides, iframe wrapper markup, `gr.Number` bounds, launch configuration, and error-routing blocks are duplicated between `Not_API/gradio_app.py` and `Use_API/gradio_app.py`, so schema or styling updates must be applied in both files manually.
-* **Single-patient constraint (`N=1`).** Both interfaces accept one manual profile per request and do not support batch CSV uploads, bulk triage tables, or downloadable prediction reports.
-* **Sequential blocking HTTP requests.** `Use_API/gradio_app.py` runs `requests.post(/predict)` and `requests.post(/explain)` synchronously inside the callback, increasing latency and timeout exposure under slow networks or concurrent usage.
+* **Single-patient constraint (`N=1`).** Both interfaces accept only one manually entered profile per request and do not support batch CSV uploads, bulk triage tables, or downloadable prediction reports. That keeps the demonstration focused and simple to follow, yet anyone evaluating dozens or hundreds of patient records at once would currently need to submit each row individually or call the model directly inside Python.
+* **Sequential blocking HTTP requests.** `Use_API/gradio_app.py` runs `requests.post(/predict)` and `requests.post(/explain)` synchronously inside the callback, which means the explanation call waits until the prediction call finishes before even leaving the client. Under slow networks, cold-starting containers, or concurrent usage, that blocking pattern increases total latency and makes transactions more likely to hit the 15-second or 30-second timeouts.
 
 ### 🔬 Runtime & Domain Limitations
 * **Small, geographically narrow dataset.** Model weights come from `452` cleaned unique patient rows (`361` train, `91` test) collected from rural healthcare centers in Bangladesh. Physiological baselines and label distributions may not generalize to other countries or hospital systems without fresh local validation.
 * **Mid Risk boundary overlap (`F1 ≈ 0.29`).** The **Mid Risk** class overlaps heavily with both Low Risk and High Risk across age, blood pressure, and glucose measurements, causing notably lower sensitivity and precision on mid-tier predictions compared with the two extreme classes.
-* **No clinical calibration or causality.** Probability values represent relative model confidence learned from a compact historical benchmark, and LIME weights describe local *classifier* behavior rather than medical cause and effect.
-* **No authentication, rate limiting, or compliance controls.** Built solely as an educational portfolio demonstration, the app omits API token authentication, request throttling, audit logging, and HIPAA/GDPR compliance safeguards.
+* **No clinical calibration or causality.** Probability values represent relative model confidence learned from a compact historical benchmark rather than calibrated hospital risk odds. Likewise, LIME weights approximate local *classifier* behavior around a single row by sampling perturbations around it; they show which numbers influenced the prediction and must never be read as proof of medical cause and effect.
+* **No authentication, rate limiting, or compliance controls.** Built solely as an educational portfolio demonstration, the app omits API token authentication, request throttling, role-based access control, audit logging, and HIPAA/GDPR compliance safeguards. Moving anything resembling this workflow toward real clinical usage would require formal security review, encrypted storage, and governance oversight from qualified healthcare teams.
 
 ---
 
@@ -335,11 +335,11 @@ Optionally set `export PORT=7860` before launching. Note that `MATERNAL_HEALTH_R
 Use this app to explore how routine vital signs move both the three-class probabilities and the original-unit LIME weights, never as a medical checkup. Read all three probability bars in `gr.Label` alongside the top class, especially when **Mid Risk** sits close to **Low Risk** or **High Risk**. Avoid submitting personally identifiable health data into public demos hosted on shared infrastructure.
 
 ### For Future Development
-* **Extract shared Gradio UI and CSS helpers** into a common module imported by both `Not_API/` and `Use_API/` so iframe styling, input bounds, and error routing only have to be maintained in one place.
-* **Redeploy the FastAPI backend and switch to async requests** (reading `MATERNAL_HEALTH_RISK_BASE_URL` from an environment variable) so `Use_API/` can run live side by side with `Not_API/` and execute `/predict` and `/explain` concurrently with lower total latency.
-* **Add batch CSV upload and downloadable triage reports** so researchers can evaluate entire tables of clinical records, compare error patterns across risk tiers, and export predictions with summary metrics.
-* **Benchmark LIME against SHAP** on identical test patients to verify whether both explainability frameworks agree on the dominant risk drivers, particularly around borderline **Mid Risk** cases.
-* **Add automated smoke tests in CI** verifying artifact loading, prediction flattening, probability sums, `gr.Error` routing, and escaped LIME iframe generation after future dependency updates.
+* **Extract shared Gradio UI and CSS helpers** into a common module imported by both `Not_API/` and `Use_API/` so iframe styling, input bounds, launch parameters, and error routing only have to be maintained in one place. Centralizing those pieces prevents visual or validation drift between the monolithic and microservice editions over time, while leaving each entrypoint script focused purely on its backend execution path.
+* **Redeploy the FastAPI backend and switch to async requests** (reading `MATERNAL_HEALTH_RISK_BASE_URL` from an environment variable) so `Use_API/` can run live side by side with `Not_API/`. Switching the client from blocking `requests.post()` calls to an asynchronous HTTP client would also allow `/predict` and `/explain` to execute concurrently where appropriate, lowering end-to-end wait time and making real latency benchmarking practical.
+* **Add batch CSV upload and downloadable triage reports** so researchers can upload entire tables of clinical records, validate all six vital-sign columns automatically, and export predictions alongside class probabilities and risk flags. Supporting bulk evaluation would make it far easier to inspect error patterns across risk tiers and compare distributions across multiple patient profiles without submitting forms one by one.
+* **Benchmark LIME against SHAP** on identical test patients to verify whether both explainability frameworks agree on the dominant physiological risk drivers, particularly around borderline **Mid Risk** cases. Because LIME relies on randomized local perturbations that can shift slightly across runs, comparing those attributions against TreeSHAP values for CatBoost would provide stronger confidence in the consistency of every explanation.
+* **Add automated smoke tests in CI** verifying artifact loading, prediction flattening, probability sums, `gr.Error` routing, and escaped LIME iframe generation after future dependency updates. Even a compact test suite running against a handful of fixed patient profiles would catch unpickling regressions, broken HTML escaping, or mismatched probability formats before changes reach a live Hugging Face Space.
 
 ---
 
