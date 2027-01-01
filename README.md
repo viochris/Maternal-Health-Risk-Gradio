@@ -19,7 +19,7 @@ A notable technical enhancement in this repository's `Not_API/function.py` is ho
 
 ### 🔗 Live Deployments
 * **Monolithic Direct App (Fully Functional):** [Silvio0/maternal-risk-gradio-direct](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-direct) on Hugging Face Spaces: self-contained and running both CatBoost inference and original-unit LIME explanations in-process using the artifacts bundled in `Maternal-Health-Risk-Model/`. Nothing needs to be installed locally, and you can test different vital-sign combinations directly in your browser.
-* **API-Consumer Client App (Demonstration Only):** [Silvio0/maternal-risk-gradio-use-api](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-use-api) is live on Hugging Face Spaces and targets the legacy remote FastAPI Space (`https://silvio0-maternal-health-api.hf.space`), which is currently inactive (`HTTP 404`). Submitting the form on this variant intentionally surfaces the client's structured `[API Error]` / `[NETWORK ERROR]` handling as an architectural reference for decoupled REST integration.
+* **API-Consumer Client App (Demonstration Only):** [Silvio0/maternal-risk-gradio-use-api](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-use-api) is live on Hugging Face Spaces and uses a **placeholder/example backend URL** (`https://silvio0-maternal-health-api.hf.space`, not an active hosted server, returns `HTTP 404`) showing where to insert your own live FastAPI URL. Submitting the form on this variant intentionally surfaces the client's structured `[API Error]` / `[NETWORK ERROR]` handling as an architectural reference for decoupled REST integration.
 
 > ⚠️ **Medical Disclaimer:** This repository is strictly an educational, architectural, and portfolio demonstration. Its underlying model was trained on a small historical dataset of 452 cleaned records from rural Bangladesh and is **not** a medical device. It must never be used to diagnose, screen, prescribe, or replace consultation with a qualified doctor, midwife, or healthcare professional.
 
@@ -289,7 +289,7 @@ Open `http://127.0.0.1:7860` in your browser to access the local Gradio interfac
 ```bash
 python Use_API/gradio_app.py
 ```
-Optionally set `export PORT=7860` before launching. Note that `MATERNAL_HEALTH_RISK_BASE_URL` defaults to the inactive legacy Hugging Face Space (`https://silvio0-maternal-health-api.hf.space`), so form submissions will raise `[API ERROR]` / `[NETWORK ERROR]` unless pointed at a live compatible FastAPI backend.
+Optionally set `export PORT=7860` before launching. Note that `MATERNAL_HEALTH_RISK_BASE_URL` in `Use_API/gradio_app.py` is a **placeholder/example URL** (`https://silvio0-maternal-health-api.hf.space`, returns `HTTP 404`). Replace it with your own live FastAPI backend URL exposing `/predict` and `/explain` to run real remote inference; otherwise, form submissions demonstrate the client's `[API ERROR]` / `[NETWORK ERROR]` handling.
 
 ---
 
@@ -316,7 +316,7 @@ Optionally set `export PORT=7860` before launching. Note that `MATERNAL_HEALTH_R
 ## ⚠️ System Limitations
 
 ### 🏗️ Architectural Limitations
-* **Inactive legacy FastAPI backend.** Both Gradio Hugging Face Spaces (`maternal-risk-gradio-direct` and `maternal-risk-gradio-use-api`) are live and configured with `@spaces.GPU` for ZeroGPU compatibility. However, the remote FastAPI backend referenced by `Use_API/gradio_app.py` (`https://silvio0-maternal-health-api.hf.space`) currently returns `HTTP 404`, so only the monolithic `Not_API/` Space performs live inference while `Use_API/` demonstrates REST error handling.
+* **Placeholder backend URL for `Use_API/`.** Both Gradio Hugging Face Spaces (`maternal-risk-gradio-direct` and `maternal-risk-gradio-use-api`) are live and configured with `@spaces.GPU` for ZeroGPU compatibility. The `MATERNAL_HEALTH_RISK_BASE_URL` value in `Use_API/gradio_app.py` (`https://silvio0-maternal-health-api.hf.space`) is an example placeholder rather than an active backend (returns `HTTP 404`). Replace it with your own live FastAPI URL to run remote inference, while `Not_API/` performs live inference out of the box.
 * **Code duplication across editions.** Dark-mode CSS overrides, iframe wrapper markup, `gr.Number` bounds, launch configuration, and error-routing blocks are duplicated between `Not_API/gradio_app.py` and `Use_API/gradio_app.py`, so schema or styling updates must be applied in both files manually.
 * **Single-patient constraint (`N=1`).** Both interfaces accept only one manually entered profile per request and do not support batch CSV uploads, bulk triage tables, or downloadable prediction reports. That keeps the demonstration focused and simple to follow, yet anyone evaluating dozens or hundreds of patient records at once would currently need to submit each row individually or call the model directly inside Python.
 * **Sequential blocking HTTP requests.** `Use_API/gradio_app.py` runs `requests.post(/predict)` and `requests.post(/explain)` synchronously inside the callback, which means the explanation call waits until the prediction call finishes before even leaving the client. Under slow networks, cold-starting containers, or concurrent usage, that blocking pattern increases total latency and makes transactions more likely to hit the 15-second or 30-second timeouts.
