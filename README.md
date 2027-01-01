@@ -139,7 +139,7 @@ Both deployment editions target the exact same hyperparameter-tuned **3-class Ca
 | **Macro Precision** | **64.95%** | Unweighted average precision across Low, Mid, and High Risk |
 | **Macro Recall** | **63.07%** | Unweighted average sensitivity across all three risk tiers |
 | **Macro F1-Score** | **63.13%** | Harmonic mean balancing precision and recall across classes |
-| **Log Loss** | **0.6590** | Cross-entropy loss measuring probability alignment |
+| **Log Loss** | **0.6586** | Cross-entropy loss measuring probability alignment |
 
 * **Low Risk & High Risk Classes:** Show clearer separation across the feature space, driven heavily by **Blood Glucose (`BS`)** and **Systolic Blood Pressure (`SystolicBP`)**. Both extreme tiers behave far more consistently than the intermediate category when vital signs move sharply outside baseline ranges.
 * **Mid Risk Class (`F1 ≈ 0.29`):** Remains the hardest class to separate because intermediate vital signs overlap heavily with upper Low-Risk and lower High-Risk records. Even modest shifts in age, blood pressure, or blood glucose can move a borderline profile across class boundaries, which is why reporting macro precision, recall, and F1 alongside overall accuracy is essential instead of letting the `71.00%` headline score hide weaker mid-tier reliability.
