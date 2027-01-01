@@ -1,18 +1,21 @@
 # ==============================================================================
-# 1. IMPORT NECESSARY LIBRARIES
+# 0. REQUIRED LIBRARIES & DEPENDENCIES
 # ==============================================================================
-import os
+# --- Standard Libraries ---
 import html
-import gradio as gr
-import pandas as pd
-import numpy as np
+import os
 
-# External module containing pre-trained pipelines, feature preparation, 
+# --- Web Interface Framework ---
+import gradio as gr
+
+# --- Local Module Imports ---
+# External module containing pre-trained pipelines, feature preparation,
 # inference execution, and LIME explanation functions.
-from function import prepare_data, predict, explain
+from function import explain, predict, prepare_data
+
 
 # ==============================================================================
-# 2. MAIN PROCESSING FUNCTION (GRADIO WRAPPER)
+# 1. MAIN PROCESSING FUNCTION (GRADIO WRAPPER)
 # ==============================================================================
 def process_maternal_health(
     age: int,
@@ -20,25 +23,25 @@ def process_maternal_health(
     diastolic_bp: int,
     blood_glucose: float,
     body_temp: float,
-    heart_rate: int
+    heart_rate: int,
 ) -> tuple:
     """
-    Core function mapping Gradio UI input components to backend ML prediction 
+    Core function mapping Gradio UI input components to backend ML prediction
     and Explainable AI (LIME) rendering functions.
     """
     try:
         # ---------------------------------------------------------
         # A. DATA STRUCTURE TRANSFORMATION
         # ---------------------------------------------------------
-        # Wraps individual scalar clinical inputs into a single-row Pandas DataFrame 
+        # Wraps individual scalar clinical inputs into a single-row Pandas DataFrame
         # matching the expected column schema of the Scikit-Learn preprocessing pipeline.
         df_testing = prepare_data(
             age=age,
-            systolic_bp=systolic_bp, 
-            diastolic_bp=diastolic_bp, 
-            blood_glucose=blood_glucose, 
-            body_temp=body_temp, 
-            heart_rate=heart_rate
+            systolic_bp=systolic_bp,
+            diastolic_bp=diastolic_bp,
+            blood_glucose=blood_glucose,
+            body_temp=body_temp,
+            heart_rate=heart_rate,
         )
 
         if df_testing is None:
@@ -47,26 +50,33 @@ def process_maternal_health(
         # ---------------------------------------------------------
         # B. MULTICLASS MODEL INFERENCE
         # ---------------------------------------------------------
-        # Executes the loaded machine learning pipeline to yield the predicted class index 
-        # and a 2D array of class probabilities across all risk categories.
-        prediction, prediction_conf, low_risk_score, mid_risk_score, high_risk_score = predict(df_testing=df_testing)
+        # Executes the loaded machine learning pipeline to yield the predicted class label,
+        # overall confidence score, and individual probabilities across all risk categories.
+        prediction, prediction_conf, low_risk_score, mid_risk_score, high_risk_score = predict(
+            df_testing=df_testing
+        )
 
-        if not all([prediction, prediction_conf, low_risk_score is not None, mid_risk_score is not None, high_risk_score is not None]):
+        if not all([
+            prediction,
+            prediction_conf,
+            low_risk_score is not None,
+            mid_risk_score is not None,
+            high_risk_score is not None,
+        ]):
             raise gr.Error("🚨 [MODEL ERROR] The model returned incomplete prediction metrics.")
 
         # Dictionary mapping class label strings to their respective floating-point probabilities.
-        # .astype(float) converts NumPy float types into native Python floats 
-        # to satisfy Gradio's JSON serialization requirements for gr.Label components.
+        # Rounds and formats probability values for Gradio's gr.Label component.
         prob_dict = {
             "Low Risk": low_risk_score.round(4).astype(float),
             "Mid Risk": mid_risk_score.round(4).astype(float),
-            "High Risk": high_risk_score.round(4).astype(float)
+            "High Risk": high_risk_score.round(4).astype(float),
         }
 
         # ---------------------------------------------------------
         # C. EXPLAINABLE AI (LIME HTML GENERATION)
         # ---------------------------------------------------------
-        # Computes local surrogate model feature weights and returns raw HTML code 
+        # Computes local surrogate model feature weights and returns raw HTML code
         # representing the feature contribution charts.
         html_data = explain(df_testing=df_testing)
 
@@ -83,16 +93,16 @@ def process_maternal_health(
             .lime-table th, .lime-table td { border-color: #444444 !important; }
         </style>
         """
-        
+
         # Prepends the custom CSS to the generated LIME HTML.
         html_data = dark_mode_css + html_data
 
-        # html.escape converts raw HTML strings safely so they can be embedded 
-        # inside an iframe's srcdoc attribute without breaking document structure 
+        # html.escape converts raw HTML strings safely so they can be embedded
+        # inside an iframe's srcdoc attribute without breaking document structure
         # or triggering Gradio's built-in script-stripping security filters.
         escaped_lime = html.escape(html_data)
 
-        # Custom HTML container holding an isolated iframe to render D3.js JavaScript 
+        # Custom HTML container holding an isolated iframe to render D3.js JavaScript
         # charts generated by LIME without client-side script blockage.
         # The iframe background-color is set to transparent to inherit the parent div's color.
         lime_html_with_bg = f"""
@@ -111,10 +121,14 @@ def process_maternal_health(
 
         # Returns a tuple whose elements map sequentially to the defined Gradio output components.
         return prediction.upper(), prediction_conf, prob_dict, lime_html_with_bg
-        
+
     # ---------------------------------------------------------
     # EXCEPTION HANDLING & ERROR ROUTING (GRADIO UI LEVEL)
     # ---------------------------------------------------------
+    # Pass through intentional Gradio UI errors without re-wrapping them as unknown errors.
+    except gr.Error:
+        raise
+
     except Exception as e:
         error_type = type(e).__name__
         error_msg = str(e).lower()
@@ -123,15 +137,15 @@ def process_maternal_health(
         # 1. Handling missing dictionary keys or dataframe columns
         if error_type == "KeyError" or "key" in error_msg:
             raise gr.Error(f"🚨 [DATA ERROR] {error_type}: A required data field is missing. Details: {error_raw}")
-        
+
         # 2. Handling invalid data types passed into numerical operations
         elif error_type == "TypeError" or "type" in error_msg:
             raise gr.Error(f"🚨 [DATA ERROR] {error_type}: Incorrect data type passed to the model. Details: {error_raw}")
-        
+
         # 3. Handling structural array shape or scalar value mismatches
         elif error_type == "ValueError" or "value" in error_msg or "shape" in error_msg:
             raise gr.Error(f"🚨 [MODEL ERROR] {error_type}: The input data shape or value does not match. Details: {error_raw}")
-        
+
         # 4. Handling missing or corrupted model attributes/objects
         elif error_type == "AttributeError" or "attribute" in error_msg:
             raise gr.Error(f"🚨 [SYSTEM ERROR] {error_type}: Internal model architecture error. Details: {error_raw}")
@@ -139,17 +153,17 @@ def process_maternal_health(
         # 5. Handling uninitialized or untrained machine learning estimators
         elif error_type == "NotFittedError" or "fitted" in error_msg:
             raise gr.Error(f"🚨 [MODEL ERROR] {error_type}: The loaded machine learning model is not trained. Details: {error_raw}")
-        
+
         # 6. Fallback safety net for unexpected exceptions
         else:
             raise gr.Error(f"🚨 [UNKNOWN ERROR] {error_type}: An unexpected system error occurred. Details: {error_raw}")
 
+
 # ==============================================================================
-# 3. GRADIO INTERFACE SETUP & LAUNCH
+# 2. GRADIO INTERFACE SETUP & LAUNCH
 # ==============================================================================
 app = gr.Interface(
     fn=process_maternal_health,
-    
     # Input component instances mapping individual clinical features to numerical fields.
     inputs=[
         gr.Number(label="Patient Age (Years)", value=25, minimum=10, maximum=70),
@@ -157,20 +171,23 @@ app = gr.Interface(
         gr.Number(label="Diastolic BP (mmHg)", value=80, minimum=49, maximum=100),
         gr.Number(label="Blood Glucose (mmol/L)", value=7.5, minimum=6.0, maximum=19.0),
         gr.Number(label="Body Temperature (°F)", value=98.6, minimum=98.0, maximum=103.0),
-        gr.Number(label="Heart Rate (BPM)", value=75, minimum=60, maximum=90)
+        gr.Number(label="Heart Rate (BPM)", value=75, minimum=60, maximum=90),
     ],
-    
     # Output component instances mapping prediction attributes to visual UI widgets.
     outputs=[
         gr.Textbox(label="🎉 Predicted Risk Level"),
         gr.Textbox(label="🤖 Model Confidence Score"),
         gr.Label(label="📊 Probability Breakdown"),
-        gr.HTML(label="🧠 Explainable AI Breakdown")
+        gr.HTML(label="🧠 Explainable AI Breakdown"),
     ],
-    
     title="🩺 Maternal Health Dashboard",
-    description="Input the patient's clinical metrics below. Our Machine Learning model will evaluate the data to predict potential maternal health risks, ensuring timely and accurate medical insights.",
-    flagging_mode="never"
+    description=(
+        "Input the patient's clinical metrics below. Our Machine Learning model will evaluate "
+        "the data to predict potential maternal health risks, ensuring timely and accurate medical insights.\n\n"
+        "> ⚠️ This is a technical demonstration and not a medical diagnosis. "
+        "For any concern during pregnancy, contact a doctor or midwife."
+    ),
+    flagging_mode="never",
 )
 
 # Server execution binding to environmental configuration for deployment compatibility.
@@ -180,5 +197,5 @@ if __name__ == "__main__":
         server_port=int(os.environ.get("PORT", 7860)),
         root_path="",
         show_error=True,
-        theme=gr.themes.Soft()
+        theme=gr.themes.Soft(),
     )
