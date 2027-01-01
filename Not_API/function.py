@@ -1,6 +1,9 @@
 # ==============================================================================
 # 0. REQUIRED LIBRARIES & DEPENDENCIES
 # ==============================================================================
+# --- Standard Libraries ---
+from pathlib import Path
+
 # --- Third-Party Libraries ---
 import joblib
 import lime.lime_tabular
@@ -14,6 +17,7 @@ import gradio as gr
 # ==============================================================================
 # 1. MODEL LOADING
 # ==============================================================================
+MODEL_DIR = Path(__file__).resolve().parent.parent / "Maternal-Health-Risk-Model"
 def load_models():
     """
     Loads the trained machine learning model, LIME background data, and feature names into memory.
@@ -21,9 +25,9 @@ def load_models():
     server startup, preventing redundant memory resets on every UI interaction.
     """
     try:
-        best_model = joblib.load("Maternal-Health-Risk-Model/best_hp_model.joblib")
-        lime_training_data = np.load("Maternal-Health-Risk-Model/lime_training_data.npy")
-        feature_names = joblib.load("Maternal-Health-Risk-Model/feature_names.joblib")
+        best_model = joblib.load(MODEL_DIR / "best_hp_model.joblib")
+        lime_training_data = np.load(MODEL_DIR / "lime_training_data.npy")
+        feature_names = joblib.load(MODEL_DIR / "feature_names.joblib")
 
         return best_model, lime_training_data, feature_names
 

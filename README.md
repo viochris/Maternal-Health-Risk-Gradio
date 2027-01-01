@@ -1,266 +1,359 @@
-# 🚀 Maternal Health Risk Prediction & Explainability Demo Suites
+# 🩺 Maternal Health Risk Predictor | Dual-Architecture Gradio & LIME XAI
 
 ![Python](https://img.shields.io/badge/Python-3.8%2B-blue?style=flat&logo=python&logoColor=white)
-![Gradio](https://img.shields.io/badge/Gradio-4.0%2B-orange?style=flat&logo=gradio&logoColor=white)
-![CatBoost](https://img.shields.io/badge/CatBoost-Classifier-yellow?style=flat&logo=catboost&logoColor=white)
-![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.0%2B-F7931E?style=flat&logo=scikit-learn&logoColor=white)
+![Gradio](https://img.shields.io/badge/Gradio-6.34.0-orange?style=flat&logo=gradio&logoColor=white)
+![CatBoost](https://img.shields.io/badge/CatBoost-1.2.10-yellowgreen?style=flat)
+![Scikit-Learn](https://img.shields.io/badge/scikit--learn-1.6.1-F7931E?style=flat&logo=scikit-learn&logoColor=white)
 ![LIME](https://img.shields.io/badge/XAI-LIME-green?style=flat)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.95%2B-009688?style=flat&logo=fastapi&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Hugging%20Face%20Spaces-FFD21E?style=flat&logo=huggingface&logoColor=black)](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-direct)
 
 ## 📌 Overview
 
-The **Maternal Health Risk Prediction & Explainability Demo Suites** is a clinical decision support system (CDSS) designed to evaluate and triage maternal health risks during pregnancy. By ingesting six fundamental physiological parameters—**Age, Systolic Blood Pressure, Diastolic Blood Pressure, Blood Glucose, Body Temperature, and Heart Rate**—the platform classifies patient risk into one of three standardized clinical categories: **Low Risk**, **Mid Risk**, or **High Risk**.
+**Maternal Health Risk Predictor (Gradio Edition)** is an interactive clinical risk-triage application that classifies pregnancy-related health risk across three categories (**Low Risk**, **Mid Risk**, and **High Risk**) from six routine physiological vital signs. It serves as the Gradio counterpart to the Streamlit dashboard in this portfolio, pairing a clean single-page web interface with class-wise probability breakdowns and an embedded **LIME** explanation so reviewers can inspect which vital signs influenced every prediction rather than trusting an unexplained label.
 
-To demonstrate operational deployment tradeoffs in clinical machine learning engineering, this codebase provides two distinct architectural implementations:
+Just like its Streamlit companion, this repository implements **two parallel deployment architectures** sharing the same trained 3-class CatBoost pipeline and Gradio interface layout. The **Monolithic Direct Engine** (`Not_API/`) loads the serialized model, background data, and feature metadata directly into Python memory and executes preprocessing, inference, and LIME generation in-process with zero network round-trips. The **Decoupled Microservice Client** (`Use_API/`) contains no local model files and instead dispatches form-encoded HTTP requests to a remote FastAPI backend (`POST /predict` and `POST /explain`).
 
-* 📦 **Monolithic / Direct Engine (`Not_API/gradio_app.py` + `Not_API/function.py`)**: A fully integrated, single-process application where the CatBoost classification pipeline, preprocessing transforms, and local interpretable model-agnostic explanations (LIME) execute within the same process boundary as the Gradio UI server.
-* 🌐 **Decoupled / Microservice Client (`Use_API/gradio_app.py`)**: A distributed architecture where UI interaction is decoupled from backend computation. User inputs are structured into form-encoded payloads and dispatched over network boundaries to a remote FastAPI microservice handling inference (`/predict`) and explainability (`/explain`).
+A notable technical enhancement in this repository's `Not_API/function.py` is how LIME presents explanations: the stored background matrix (`lime_training_data.npy`) is **inverse-transformed back into original clinical units** (`mmHg`, `mmol/L`, `°F`, `BPM`, `Years`) before constructing the explainer. That lets the embedded dark-mode LIME iframe display human-readable thresholds rather than standardized z-scores, making each explanation far easier for non-technical readers to interpret.
 
-This repository acts as a blueprint for evaluating latency, fault isolation, dependency footprint, and explainability integration across localized vs. microservice-backed machine learning serving systems.
+### 🔗 Live Deployments
+* **Monolithic Direct App (Fully Functional):** [Silvio0/maternal-risk-gradio-direct](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-direct) on Hugging Face Spaces: self-contained and running both CatBoost inference and original-unit LIME explanations in-process using the artifacts bundled in `Maternal-Health-Risk-Model/`. Nothing needs to be installed locally, and you can test different vital-sign combinations directly in your browser.
+* **API-Consumer Client App (Demonstration Only):** [Silvio0/maternal-risk-gradio-use-api](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-use-api) targets the legacy remote FastAPI Space (`https://silvio0-maternal-health-api.hf.space`), which is currently inactive (`HTTP 404`), and the client Space itself is not publicly accessible (`HTTP 401`). The `Use_API/gradio_app.py` source code remains in this repository as an architectural reference for decoupled REST integration and client-side error routing.
+
+> ⚠️ **Medical Disclaimer:** This repository is strictly an educational, architectural, and portfolio demonstration. Its underlying model was trained on a small historical dataset of 452 cleaned records from rural Bangladesh and is **not** a medical device. It must never be used to diagnose, screen, prescribe, or replace consultation with a qualified doctor, midwife, or healthcare professional.
+
+---
+
+## ✨ Key Features
+
+* 🏗️ **Side-by-side dual deployment patterns.** Both `Not_API/gradio_app.py` and `Use_API/gradio_app.py` expose identical Gradio input widgets, output cards, probability labels, and dark-mode LIME iframe wrappers while executing completely different backends. Comparing the two files makes practical engineering trade-offs concrete, including memory usage, startup caching, network serialization, timeout handling, and fault isolation.
+* 🩺 **Three-class maternal risk triage.** Preserves all three original categories (**Low Risk**, **Mid Risk**, and **High Risk**) from the [UCI Maternal Health Risk Dataset](https://archive.ics.uci.edu/dataset/863/maternal+health+risk) rather than collapsing them into a binary target. Alongside the uppercase winning risk label and confidence score, Gradio's `gr.Label` widget visualizes the probability share of all three classes rounded to four decimal places.
+* 🧠 **Original-unit LIME explainability in a sandboxed iframe.** In `Not_API/function.py`, `explain()` pulls the fitted `Standard Scaler` from the scikit-learn pipeline and inverse-transforms `lime_training_data.npy` back into real clinical units before wrapping predictions with `predict_original()`. The resulting HTML/D3.js chart is styled with dark-mode CSS overrides, escaped with `html.escape()`, and embedded via `<iframe srcdoc="...">` so Gradio's built-in script sanitization does not strip LIME's interactive charts.
+* 🛡️ **Granular `gr.Error` exception routing.** Rather than allowing unhandled tracebacks to crash requests, both `Not_API/` and `Use_API/` classify failures into explicit categories (`DATA ERROR`, `MODEL ERROR`, `LIME ERROR`, `API ERROR`, `NETWORK ERROR`, `TIMEOUT ERROR`, `PAYLOAD ERROR`, and `SYSTEM ERROR`) and re-raise intentional `gr.Error` objects cleanly so Gradio surfaces clear, actionable toast banners to the user.
+* ⚡ **Startup model loading & portable file paths.** Executing `load_models()` once at module level ensures Gradio loads `best_hp_model.joblib`, `lime_training_data.npy`, and `feature_names.joblib` only during server startup instead of on every prediction click. Resolving the artifact folder with `Path(__file__).resolve().parent.parent / "Maternal-Health-Risk-Model"` prevents path errors whether the app is launched from the repository root or from inside `Not_API/`.
+* ⚙️ **Deployment-ready Gradio launch configuration.** Both apps bind to `server_name="0.0.0.0"`, read `PORT` from environment variables (defaulting to `7860`), disable unsolicited flagging via `flagging_mode="never"`, and apply `gr.themes.Soft()`, making them ready for containerized hosts and Hugging Face Spaces with minimal configuration.
 
 ---
 
 ## 🎯 Context & Problem Statement
 
-### 🏥 The Clinical Triage Challenge
-Maternal mortality remains a critical healthcare metric globally. Early detection of high-risk physiological indicators (e.g., severe preeclampsia heralded by elevated systolic blood pressure or gestational diabetes indicated by high blood glucose) allows healthcare providers to intervene before adverse outcomes occur. In rural or resource-constrained environments, triage systems must provide rapid, explainable risk assessments to assist clinical personnel.
+Pregnancy-related complications such as severe preeclampsia, gestational hypertension, and hyperglycemia often develop through subtle changes across routine vital signs before escalating into medical emergencies. In rural or resource-constrained healthcare facilities, rapid first-pass triage helps frontline personnel recognize which patients warrant closer monitoring or specialist referral. However, statistical performance alone does not earn clinical trust when a black-box classifier cannot explain which physiological measurements drove a warning.
 
-### ⚙️ Machine Learning & Explainability (XAI)
-Black-box machine learning models can yield high statistical performance, but lack clinical trust if healthcare providers cannot verify *why* a specific risk tier was assigned. By combining gradient-boosted decision trees (CatBoost) with local feature-attribution explanations (LIME), this system highlights the exact vital metrics driving a patient's risk profile (e.g., indicating that Blood Glucose $> 10 \text{ mmol/L}$ was the primary driver for a **High Risk** rating).
+Beyond explainability, deploying clinical machine learning models introduces real architectural decisions. Embedding the preprocessing pipeline, CatBoost model, and LIME explainer directly inside the UI process eliminates network latency and external dependencies, yet it ties frontend memory and scaling directly to model execution. Decoupling inference behind a FastAPI microservice enables independent scaling and multi-client reuse across web, mobile, or EHR systems, yet it adds sequential HTTP latency, serialization complexity, and remote outage modes that the frontend must handle gracefully.
 
-### 🏗️ Architectural Evaluation Strategy
-Deploying machine learning models in healthcare requires balancing deployment complexity with operational resilience:
-* **Direct Embedded Pattern**: Minimizes infrastructure dependencies and eliminates network serialization latency, ideal for localized point-of-care embedded devices.
-* **API Microservice Pattern**: Enables centralized model lifecycle management, scale-out inference, and multi-client access (web, mobile, EHR integrations), but introduces network dependency, latency overhead, and distributed error modes.
+| Question | Does This Project Answer It? | How |
+| :--- | :--- | :--- |
+| **Which risk tier matches a given patient profile in this dataset?** | Yes, for the UCI dataset | 3-class tuned CatBoost pipeline trained on 6 vital signs |
+| **Which physiological metrics drove a single prediction?** | Yes, in original clinical units | `LimeTabularExplainer` with inverse-transformed background data |
+| **How do monolith and microservice Gradio apps differ in code?** | Yes, side by side | Identical Gradio UI in `Not_API/` (in-process) vs. `Use_API/` (REST client) |
+| **Is a "High Risk" result a clinical diagnosis?** | No | Requires proper examination and judgment from a qualified clinician |
+| **Does the model generalize globally across populations?** | Not established | Trained on 452 cleaned rows from rural Bangladesh; external validation required |
+
+---
+
+## 🤔 Why This Project Was Built
+
+This project was built to explore how the exact same clinical machine learning pipeline translates from **Streamlit** to **Gradio** while keeping strict parity between two contrasting serving architectures. Working with Gradio introduces distinct frontend engineering constraints compared with Streamlit, such as returning typed output tuples to `gr.Interface`, raising `gr.Error` instead of calling `st.stop()`, and isolating LIME's D3.js script payload inside an escaped `srcdoc` iframe so it renders reliably without being sanitized away.
+
+Implementing both `Not_API/` and `Use_API/` inside one repository also makes deployment trade-offs tangible for anyone reviewing the codebase. You can inspect how local module-level artifact caching compares with blocking `requests.post()` calls, how Gradio formats class distributions through `gr.Label`, and why clear error routing matters as soon as a remote server sits between the interface and the model.
+
+---
+
+## 💡 What It Solves and Why
+
+| Need | How Far It Is Met | How the App Handles It | Why It Matters |
+| :--- | :--- | :--- | :--- |
+| **Turning six vital signs into a clear triage output** | Met for this dataset | `gr.Textbox` label/confidence + `gr.Label` class breakdown | Keeps both the winning tier and competing probabilities visible |
+| **Explaining predictions in human-readable units** | Met (local approximation) | Inverse-transforms scaled background data before calling LIME | Displays intuitive units (`mmHg`, `mmol/L`, `°F`) instead of raw z-scores |
+| **Comparing monolithic vs. decoupled Gradio deployments** | Met | Parallel `Not_API/` and `Use_API/` implementations with identical UIs | Highlights real differences in dependencies, caching, latency, and errors |
+| **Rendering D3.js LIME charts safely inside Gradio** | Met | Dark-mode CSS injection + `html.escape()` inside `<iframe srcdoc>` | Prevents broken layouts, white-on-white text, and stripped scripts |
+| **Handling missing files or offline backend servers** | Met | Structured `gr.Error` routing for every local and HTTP failure mode | Replaces raw Python tracebacks with clear diagnostic banners |
+| **Processing batches of patients via CSV upload** | Not met | Single-patient manual form only (`N=1`) | Batch screening and export are documented as future work |
+
+Together, these pieces make the repository a practical blueprint for pairing interpretable tabular machine learning with Gradio's interface model while staying honest about the limits separating a portfolio demo from a clinical production system.
+
+---
+
+## 🧭 Features in Detail
+
+### 📝 Gradio Input Interface
+The interface is declared via `gr.Interface` with six bounded `gr.Number` fields representing Age, Systolic BP, Diastolic BP, Blood Glucose, Body Temperature, and Heart Rate. Every field enforces minimum and maximum bounds matching the physiological limits of the training dataset and starts with a realistic baseline default, allowing immediate one-click testing as well as systematic sensitivity checks. Setting `flagging_mode="never"` keeps the UI uncluttered and avoids writing submitted measurements to local CSV logs.
+
+### 📊 Risk Label & Probability Breakdown
+Each submission returns four coordinated output components: the uppercase predicted class in `gr.Textbox`, the formatted top confidence percentage in `gr.Textbox`, a dictionary of rounded probabilities (`Low Risk`, `Mid Risk`, `High Risk`) passed to `gr.Label`, and the custom LIME HTML container passed to `gr.HTML`. Showing `gr.Label` alongside the winning tier prevents borderline predictions from looking artificially decisive when two classes sit close together.
+
+### 🧠 Inverse-Transformed LIME inside a Sandboxed `<iframe>`
+Unlike a naive LIME setup that shows standardized z-scores like `BS > 0.85`, `Not_API/function.py` extracts the fitted `Standard Scaler` from `best_model.named_steps["Preprocessing"]` and calls `scaler.inverse_transform(X_train_processed)`. When LIME generates synthetic variations in original units, a tiny wrapper function (`predict_original`) transforms them back through `preprocessor.transform()` before querying `ml_model.predict_proba`. Finally, `Not_API/gradio_app.py` prepends dark-mode CSS, escapes the HTML via `html.escape()`, and injects it into an `<iframe srcdoc="...">` so D3.js executes cleanly inside Gradio.
+
+### 🛡️ Clean `gr.Error` Passthrough & Routing
+In both `gradio_app.py` files, an explicit `except gr.Error: raise` clause sits directly above the generic `except Exception as e:` block. That prevents intentional validation or API errors raised earlier in the function from being caught and re-wrapped as `[UNKNOWN ERROR]`. Network failures in `Use_API/gradio_app.py` are further split into `ConnectionError`, `Timeout`, `JSONDecodeError`, non-200 HTTP statuses, and missing JSON keys so debugging stays straightforward.
+
+---
+
+## ⚖️ Dual-Architecture Comparison
+
+| Dimension | Monolithic (`Not_API/`) | Microservice Client (`Use_API/`) |
+| :--- | :--- | :--- |
+| **Execution model** | Single Python process running Gradio, CatBoost, and LIME | Thin Gradio frontend calling an external FastAPI backend |
+| **Model artifacts on disk** | Loads 3 files from `Maternal-Health-Risk-Model/` at startup | None; sends raw numerical inputs over HTTP POST |
+| **LIME unit display** | Inverse-transformed back into original clinical units | Renders whatever HTML the remote `/explain` endpoint returns |
+| **Core execution path** | `prepare_data()` → `predict()` → `explain()` in `function.py` | `POST /predict` (`timeout=15s`) → `POST /explain` (`timeout=30s`) |
+| **Error mechanism** | Local `gr.Error` banners (`DATA`, `MODEL`, `LIME`, `SYSTEM`) | Network `gr.Error` banners (`API`, `NETWORK`, `TIMEOUT`, `PAYLOAD`) |
+| **Network dependency** | None after startup; runs fully offline once installed | Requires a reachable FastAPI backend returning JSON and HTML |
+| **Current live status** | **Fully functional** (`Silvio0/maternal-risk-gradio-direct`) | **Demo reference only** (legacy API `404`, client Space `401`) |
+
+---
+
+## 📖 How to Use the App
+
+1. **Open the live Hugging Face Space** (or run `python Not_API/gradio_app.py` locally) and review the six default baseline vital signs loaded into the input fields. Note that body temperature is entered in **Fahrenheit (`°F`)** rather than Celsius, and blood glucose uses **mmol/L** to match the training dataset units exactly.
+2. **Adjust any combination of vital signs** within the enforced physiological boundaries and click **Submit**. Gradio calls `process_maternal_health()` once with all six values, returning the predicted risk tier, confidence score, three-class probability distribution, and embedded LIME breakdown in a single update.
+3. **Inspect the `gr.Label` probability breakdown** together with the top label. Whenever two tiers sit close together, treat the result as uncertain rather than focusing exclusively on the single winning class name, because the model has lower separation power around intermediate **Mid Risk** values.
+4. **Read the AI Decision Breakdown iframe** below the probabilities to check which original-unit vital signs pushed the prediction up or down. Treat those weights as evidence of how the *classifier* responded to the numbers, never as proof of clinical causation or a substitute for medical assessment.
+
+### 📝 Input Fields Reference
+
+| Parameter | Key | Data Type | Range Bounds | Default | Unit |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Patient Age** | `Age` | Integer | `10` – `70` | `25` | Years |
+| **Systolic BP** | `SystolicBP` | Integer | `70` – `160` | `120` | mmHg |
+| **Diastolic BP** | `DiastolicBP` | Integer | `49` – `100` | `80` | mmHg |
+| **Blood Glucose** | `BS` | Float | `6.0` – `19.0` | `7.5` | mmol/L |
+| **Body Temperature** | `BodyTemp` | Float | `98.0` – `103.0` | `98.6` | °F |
+| **Heart Rate** | `HeartRate` | Integer | `60` – `90` | `75` | BPM |
 
 ---
 
 ## 📊 Quantitative Metrics
 
-The underlying machine learning engine utilizes a hyperparameter-tuned **CatBoost Gradient Boosting Classifier** trained on patient records collected from rural clinical settings in Bangladesh.
+Both deployment editions target the exact same hyperparameter-tuned **3-class CatBoost Classifier** pipeline saved inside `Maternal-Health-Risk-Model/best_hp_model.joblib`. Unlike the separate binary (2-class) Streamlit triage project in this portfolio, this Gradio suite keeps all three original target levels (**Low Risk**, **Mid Risk**, and **High Risk**). The complete training, model comparison, class-imbalance experiments, and tuning notebook for this 3-class model live in the companion repository: **[Maternal-Health-Risk-Model-Research](https://github.com/viochris/Maternal-Health-Risk-Model-Research)**.
 
-### 📈 Global Classifier Performance
+* **Dataset Source:** This project uses the official **[UCI Maternal Health Risk Dataset](https://archive.ics.uci.edu/dataset/863/maternal+health+risk)** (Dataset ID `863`), originally collected from hospitals, community clinics, and maternal healthcare centers in rural Bangladesh through an IoT-based risk monitoring system. The raw file contains `1,014` records spanning six physiological vital signs and a three-tier clinical risk label.
+* **Total Cleaned Samples:** After removing **`562` exact duplicate rows** prior to splitting, **`452` unique patient instances** remain for training and evaluation. Removing duplicates before splitting is crucial on a compact clinical table so identical patient records cannot appear in both training and testing splits and artificially inflate accuracy.
+* **Train / Test Distribution:** The cleaned dataset is partitioned into **`361` training rows (80% stratified split)** and **`91` held-out test rows (20%)**. Because the held-out set contains only 91 patients, every single misclassification shifts overall accuracy by just over one percentage point.
 
-The model was evaluated against a held-out test dataset ($N = 91$ unique patient test cases derived from an overall baseline dataset of $N = 452$ records).
+| Evaluation Metric | Held-Out Test Score | Clinical / Modeling Interpretation |
+| :--- | :---: | :--- |
+| **Overall Accuracy** | **71.00%** | Share of total test records assigned to the matching risk class |
+| **Macro Precision** | **64.95%** | Unweighted average precision across Low, Mid, and High Risk |
+| **Macro Recall** | **63.07%** | Unweighted average sensitivity across all three risk tiers |
+| **Macro F1-Score** | **63.13%** | Harmonic mean balancing precision and recall across classes |
+| **Log Loss** | **0.6590** | Cross-entropy loss measuring probability alignment |
 
-| Evaluation Metric | Benchmark Value | Metric Description / Clinical Interpretation |
-| :--- | :--- | :--- |
-| 🎯 **Overall Accuracy** | **71.00%** | Percentage of total patient risk categories correctly assigned. |
-| 📐 **Macro Precision** | **64.95%** | Unweighted average precision across Low, Mid, and High risk classes. |
-| 🔄 **Macro Recall** | **63.07%** | Unweighted average sensitivity across all clinical risk classes. |
-| ⚖️ **Macro F1-Score** | **63.13%** | Harmonic mean balancing precision and recall across risk categories. |
-| 📉 **Log Loss** | **0.6590** | Cross-entropy loss measuring model confidence alignment. |
-| 🧪 **Training Set Size** | **$N = 361$** | Records used to fit the model (80% stratified split of the 452 cleaned records). |
-| 🗂️ **Total Cleaned Dataset** | **$N = 452$** | Unique patient records sourced from the UCI Maternal Health Risk dataset, after removing 562 duplicate rows from the 1,014 raw records. |
-
-### 🔍 Class-Specific Diagnostic Insights
-* 🟢 **Low Risk & 🔴 High Risk Classes**: Exhibit strong linear and non-linear feature separation. Decision boundaries are primarily driven by **Blood Glucose (`BS`)** and **Systolic Blood Pressure (`SystolicBP`)**.
-* 🟡 **Mid Risk Class**: Represents the primary source of decision ambiguity, yielding a significantly lower class-level F1-score (~0.29). This is caused by continuous feature distribution overlaps where intermediate physiological values blend into upper Low-Risk and lower High-Risk boundaries.
+* **Low Risk & High Risk Classes:** Show clearer separation across the feature space, driven heavily by **Blood Glucose (`BS`)** and **Systolic Blood Pressure (`SystolicBP`)**. Both extreme tiers behave far more consistently than the intermediate category when vital signs move sharply outside baseline ranges.
+* **Mid Risk Class (`F1 ≈ 0.29`):** Remains the hardest class to separate because intermediate vital signs overlap heavily with upper Low-Risk and lower High-Risk records. Reporting macro precision, recall, and F1 keeps that limitation visible alongside overall accuracy.
 
 ---
 
-## 📷 Screenshots & Demo
+## 📷 Screenshots
 
 ### 1. Landing Interface
-![Landing Interface](assets/home_ui.png)  
-*The primary interactive user interface featuring bounded clinical sliders and input fields configured according to domain physiological limits.*
+![Landing Interface](assets/home_ui.png)
+*The main Gradio interface opens with the Maternal Health Dashboard header, medical disclaimer, and six bounded clinical number inputs arranged cleanly for immediate entry. Realistic baseline values are pre-filled so visitors can click Submit right away or edit individual vitals like blood pressure and blood glucose to observe how the risk tier and explanation react.*
 
-### 2. Direct Monolithic Triage & Inference
-![Direct App Interface](assets/direct_ui.png)  
-*In-process prediction rendering real-time risk classification alongside model confidence percentages without external API calls.*
+### 2. Direct Monolithic Inference Output
+![Direct App Interface](assets/direct_ui.png)
+*After submission, the output panel displays the uppercase predicted risk tier, formatted Model Confidence Score, and Gradio's interactive `gr.Label` probability breakdown across Low Risk, Mid Risk, and High Risk. Showing all three class scores side by side lets reviewers spot borderline assessments immediately instead of seeing only a single winning label.*
 
-### 3. Feature Importance & Local XAI Explanation
-![LIME Explanation Output](assets/lime_explanation.png)  
-*Dynamic LIME feature contribution visualization injected into a custom dark-mode styled HTML frame, displaying top positive and negative risk factors.*
+### 3. Local Explainability (Original-Unit LIME Panel)
+![LIME Explanation Output](assets/lime_explanation.png)
+*The embedded AI Decision Breakdown panel renders LIME's tabular explanation inside a sandboxed dark-mode iframe with custom CSS overrides for SVG text, tables, and borders. Because background samples are inverse-transformed back to clinical units, the contribution rules appear in readable measurements rather than standardized z-scores.*
 
 ---
 
-## ⚙️ Architecture & Data Flow
-
-### 🔐 Core Components & Execution Mechanics
-
-#### 🤖 1. Feature Input Schema Contract
-The system validates incoming numerical vitals using strict clinical input boundaries enforced at the UI widget and payload levels:
-
-| Parameter | Key | Data Type | Range Bounds | Default Value | Clinical Unit |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| 👤 Patient Age | `Age` | Integer | $10 \le \text{Age} \le 70$ | `25` | Years |
-| 🫀 Systolic BP | `SystolicBP` | Integer | $70 \le \text{SBP} \le 160$ | `120` | mmHg |
-| 🫀 Diastolic BP | `DiastolicBP` | Integer | $49 \le \text{DBP} \le 100$ | `80` | mmHg |
-| 🩸 Blood Glucose | `BS` | Float | $6.0 \le \text{BS} \le 19.0$ | `7.5` | mmol/L |
-| 🌡️ Body Temp | `BodyTemp` | Float | $98.0 \le \text{Temp} \le 103.0$ | `98.6` | °F |
-| 💓 Heart Rate | `HeartRate` | Integer | $60 \le \text{HR} \le 90$ | `75` | BPM |
-
-#### 🔄 2. In-Process Inference & Pipeline Mechanics (`function.py`)
-1. **Data Structuring**: Standardizes raw input parameters into a $1 \times 6$ Pandas DataFrame $\mathbf{X}_{\text{raw}} \in \mathbb{R}^{1 \times 6}$ matching training feature vectors.
-2. **Scikit-Learn Pipeline Dissection**: The binary model payload (`best_hp_model.joblib`) contains a multi-stage pipeline, dissected as follows:
-   ```python
-   preprocessor = pipeline.named_steps["Preprocessing"]
-   estimator = pipeline.named_steps["Model"]
-   ```
-3. **Probability Evaluation**:
-   * Generates target label prediction $\hat{y} \in \{0, 1, 2\} \implies \{\text{Low Risk}, \text{Mid Risk}, \text{High Risk}\}$.
-   * Derives class distribution vector $\mathbf{P} = [p_{\text{low}}, p_{\text{mid}}, p_{\text{high}}]$.
-   * Evaluates top prediction confidence as $\max(\mathbf{P}) \times 100\%$.
-4. **Local Feature Attribution (LIME)**:
-   * Transforms input vector: $\mathbf{X}_{\text{processed}} = \text{Preprocessor.transform}(\mathbf{X}_{\text{raw}})$.
-   * Instantiates `LimeTabularExplainer` fed with pre-processed training feature distribution matrices (`lime_training_data.npy`).
-   * Computes localized perturbation weights directly against `Estimator.predict_proba`.
-   * Produces an isolated HTML/D3.js dynamic visual payload.
-
-#### 🎨 3. Dynamic Visual Styling Engine
-To maintain UI cohesion within dark-theme applications, the system interceptively injects dynamic CSS rules into the LIME HTML string before rendering it inside a sandboxed `<iframe>`:
-
-```css
-<style>
-    body { background-color: transparent !important; color: #E0E0E0 !important; }
-    svg text { fill: #E0E0E0 !important; }
-    .lime-table { color: #E0E0E0 !important; }
-    .lime-table th, .lime-table td { border-color: #444444 !important; }
-</style>
-```
-
-### 🔁 End-to-End System Topology Diagram
+## 🏗️ Architecture & Data Flow
 
 ```mermaid
 flowchart TD
-    subgraph UI["💻 Client Interface Layer (Gradio Soft Theme)"]
-        A["👤 User Enters Vitals (6 Parameters)"] --> B{"🔀 Select Deployment Pattern"}
+    subgraph UI["Client Interface Layer (Gradio Soft Theme)"]
+        A["User Enters 6 Vital Signs"] --> B{"Deployment Pattern"}
     end
 
-    subgraph DirectApp["📦 Monolithic Direct Engine (Not_API/gradio_app.py)"]
-        B -->|"In-Process Call"| C["🛠️ prepare_data() -> Pandas DataFrame"]
-        C --> D["⚙️ Scikit-Learn Pipeline Preprocessor"]
-        D --> E["🤖 CatBoost Estimator (.predict_proba)"]
-        D --> F["🔍 LIME Explainer Engine (lime_training_data.npy)"]
-        F --> G["🎨 Inject Dark-Mode Dynamic CSS"]
+    subgraph DirectApp["Monolithic Direct Engine (Not_API/gradio_app.py)"]
+        B -->|"In-Process Call"| C["prepare_data() DataFrame"]
+        C --> D["best_hp_model.joblib (Preprocessing + CatBoost)"]
+        C --> E["LimeTabularExplainer (Inverse-Transformed Units)"]
+        D --> F["Class Label & Probability Dict"]
+        E --> G["Dark-Mode CSS + html.escape() Iframe"]
     end
 
-    subgraph ApiApp["🌐 Decoupled Microservice Client (Use_API/gradio_app.py)"]
-        B -->|"HTTP POST (Form-Encoded Payload)"| H["📡 Remote FastAPI Endpoint /predict"]
-        B -->|"HTTP POST (Form-Encoded Payload)"| I["📡 Remote FastAPI Endpoint /explain"]
-        H --> J["☁️ Remote Backend Compute Engine"]
+    subgraph ApiApp["Decoupled Microservice Client (Use_API/gradio_app.py)"]
+        B -->|"HTTP POST Form Payload"| H["Remote FastAPI /predict (timeout=15s)"]
+        B -->|"HTTP POST Form Payload"| I["Remote FastAPI /explain (timeout=30s)"]
+        H --> J["Remote Backend Server (Legacy HF Space)"]
         I --> J
-        J --> K["📥 Serialize JSON & HTML Response"]
+        J --> K["JSON Metrics & Escaped LIME HTML"]
     end
 
-    E --> L["📊 Output Risk Label & Confidence Meter"]
-    G --> M["🖼️ Inject HTML Frame into DOM srcdoc"]
+    F --> L["Gradio Textbox & Label Outputs"]
+    G --> M["Gradio HTML Iframe Output"]
     K --> L
     K --> M
 ```
-*Note: This architecture diagram is AI-generated using Mermaid.js. If you encounter rendering issues on certain platforms, minor manual syntax adjustments (e.g., escaping special characters or fixing subgraph IDs) may be required.*
+
+### Internal Pipeline Dissection (`Not_API/function.py`)
+`Not_API/function.py` isolates `preprocessor = best_model.named_steps["Preprocessing"]` and `ml_model = best_model.named_steps["Model"]` from the loaded pipeline, then calls `scaler.inverse_transform(X_train_processed)` using `preprocessor.named_transformers_["Standard Scaler"]`. During perturbation, `predict_original(rows)` rebuilds a DataFrame with `feature_names`, runs `preprocessor.transform()`, and returns `ml_model.predict_proba()`. Flattening `best_model.predict()` via `np.array(y_pred).flatten()` also keeps label extraction safe across estimators like CatBoost that may return 2D arrays.
+
+---
+
+## 🧩 Tech Stack
+
+| Layer | Library / Version | Role in This Repository |
+| :--- | :--- | :--- |
+| **UI Framework** | `gradio==6.34.0`, `spaces==0.53.0` | Builds `gr.Interface`, input bounds, `gr.Label`, `gr.Error`, and HF Spaces compatibility |
+| **HTTP Client** | `requests==2.34.2` | Sends synchronous form-encoded POST requests in `Use_API/gradio_app.py` |
+| **Data Processing** | `pandas==3.1.2`, `numpy==2.6.0`, `scipy==1.18.1` | Constructs single-row DataFrames and handles numeric arrays |
+| **ML Pipeline** | `scikit-learn==1.6.1`, `imbalanced-learn==0.14.2`, `catboost==1.2.10`, `xgboost==3.5.0` | Unpickles and executes the serialized 3-class CatBoost pipeline |
+| **Explainability** | `lime==0.2.0.1` | Generates local tabular explanations in original clinical units |
+| **Serialization** | `joblib==1.6.0` | Loads `best_hp_model.joblib` and `feature_names.joblib` at startup |
+
+---
+
+## 🔌 Integrations & What You Need
+
+| Service or Component | Used For | Needed From You |
+| :--- | :--- | :--- |
+| **Hugging Face Spaces** | Hosting the live monolithic Gradio app (`maternal-risk-gradio-direct`) | Nothing required; open the link directly in a browser |
+| **Local Model Artifacts** | Offline inference and LIME inside `Not_API/` | Already bundled in `Maternal-Health-Risk-Model/` |
+| **Legacy FastAPI Space** | Target URL for `Use_API/gradio_app.py` | Currently inactive (`HTTP 404`); point to your own API to run live |
+| **GitHub** | Source control for code, artifacts, and screenshots | Git only when cloning locally |
+
+No database, user account, payment plan, or external LLM API key is required to run the monolithic edition. Submitted vital signs are processed solely in memory to generate a single response and are not logged or persisted by the application.
+
+---
+
+## 📁 Project Structure
+
+```text
+├── Not_API/
+│   ├── function.py                               # Module-level loader, inference & inverse-unit LIME
+│   └── gradio_app.py                             # Monolithic Gradio UI (in-process execution)
+├── Use_API/
+│   └── gradio_app.py                             # Microservice client UI (FastAPI REST consumer)
+├── Maternal-Health-Risk-Model/
+│   ├── best_hp_model.joblib                      # Tuned preprocessing + 3-class CatBoost pipeline
+│   ├── feature_names.joblib                      # Feature labels for LIME display
+│   └── lime_training_data.npy                    # Scaled background matrix for LIME
+├── assets/
+│   ├── home_ui.png                               # Gradio input form screenshot
+│   ├── direct_ui.png                             # Prediction & probability output screenshot
+│   └── lime_explanation.png                      # Dark-mode LIME iframe screenshot
+├── requirements.txt                              # Pinned Python dependencies
+├── LICENSE                                       # MIT License
+└── README.md
+```
 
 ---
 
 ## 💻 Installation & Reproduction Steps
 
-### 📋 Prerequisites & System Requirements
-* **Python**: Version `3.8` or higher installed.
-* **Environment**: Virtual environment manager (`venv` or `conda`).
-* **OS Support**: Linux, macOS, or Windows (WSL recommended).
+### 📋 Prerequisites
+* **Python 3.8 or newer** (Python 3.10 to 3.12 recommended) with `pip`. Using a virtual environment is recommended because serialized scikit-learn and CatBoost pipelines require matching package versions (`scikit-learn==1.6.1`, `catboost==1.2.10`, `joblib==1.6.0`) to unpickle cleanly without errors or silent incompatibility warnings.
+* **No dataset download or API key is required** to run `Not_API/gradio_app.py`. All three model artifacts are already included inside `Maternal-Health-Risk-Model/`, so live inference works immediately once dependencies are installed.
 
-### 🛠️ Step-by-Step Environment Setup
+### 🛠️ Run Locally
 
-1. **Clone the Repository**:
-   ```bash
-   git clone https://github.com/viochris/Maternal-Health-Risk-Gradio.git
-   cd Maternal-Health-Risk-Gradio
-   ```
-
-2. **Initialize and Activate Virtual Environment**:
-   ```bash
-   # On Linux/macOS
-   python3 -m venv venv
-   source venv/bin/activate
-
-   # On Windows
-   python -m venv venv
-   venv\Scripts\activate
-   ```
-
-3. **Install Dependencies**:
-   ```bash
-   pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
-
-   *Core dependency manifest:*
-   ```text
-   gradio>=4.0.0
-   requests>=2.28.0
-   pandas>=1.5.0
-   numpy>=1.21.0
-   scipy>=1.7.0
-   lime>=0.2.01
-   joblib>=1.2.0
-   catboost>=1.1
-   ```
-
-4. **Environment Configuration**:
-   The applications read an optional `PORT` environment variable (defaults to `7860` if unconfigured):
-   ```bash
-   export PORT=7860
-   ```
-
-### 🚀 Launching the Applications
-
-#### Option A: Launch Monolithic Direct Application (Recommended for offline testing)
+#### 1. Clone the Repository
 ```bash
-cd Not_API
-python gradio_app.py
+git clone https://github.com/viochris/Maternal-Health-Risk-Gradio.git
+cd Maternal-Health-Risk-Gradio
 ```
-* Access the web UI locally at `http://127.0.0.1:7860`.
-* Requires the `Maternal-Health-Risk-Model/` folder (containing `best_hp_model.joblib`, `feature_names.joblib`, `lime_training_data.npy`) to be reachable via a relative path from `Not_API/`.
 
-#### Option B: Launch Decoupled Microservice Client Application
+#### 2. Create and Activate a Virtual Environment
 ```bash
-cd Use_API
-python gradio_app.py
+# macOS / Linux
+python3 -m venv venv
+source venv/bin/activate
+
+# Windows
+python -m venv venv
+venv\Scripts\activate
 ```
-* Access the API client UI locally at `http://127.0.0.1:7860`.
-* Note: this app has no local model dependency — it only makes HTTP requests to the `MATERNAL_HEALTH_RISK_BASE_URL` defined at the top of `gradio_app.py`.
+
+#### 3. Install Dependencies
+```bash
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+#### 4. Launch Either Edition
+
+**Option A: Monolithic Direct App (Recommended)**
+```bash
+python Not_API/gradio_app.py
+```
+Open `http://127.0.0.1:7860` in your browser. Because `Not_API/function.py` resolves `Maternal-Health-Risk-Model/` relative to its own file path via `Path(__file__).resolve().parent.parent`, this also works if you first run `cd Not_API` and then `python gradio_app.py`.
+
+**Option B: Decoupled Microservice Client App (Architectural Demo)**
+```bash
+python Use_API/gradio_app.py
+```
+Optionally set `export PORT=7860` before launching. Note that `MATERNAL_HEALTH_RISK_BASE_URL` defaults to the inactive legacy Hugging Face Space (`https://silvio0-maternal-health-api.hf.space`), so form submissions will raise `[API ERROR]` / `[NETWORK ERROR]` unless pointed at a live compatible FastAPI backend.
 
 ---
 
-## ⚠️ System Limitations & Future Work
+## 🛠️ Troubleshooting
 
-### 🚨 Operational Callout (Hugging Face Space Status)
-
-> ⚠️ **CRITICAL DEPLOYMENT NOTICE**
-> 
-> * **Direct App (`Not_API/gradio_app.py`)**: Deployed and fully operational at [`Silvio0/maternal-risk-gradio-direct`](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-direct). It self-contains all pipeline binaries (`best_hp_model.joblib`, `lime_training_data.npy`) and handles local real-time inference without external service requirements.
-> * **API Client App (`Use_API/gradio_app.py`)**: Deployed at [`Silvio0/maternal-risk-gradio-use-api`](https://huggingface.co/spaces/Silvio0/maternal-risk-gradio-use-api). This Space targets a remote demonstration endpoint (`https://silvio0-maternal-health-api.hf.space`). Because the external FastAPI backend microservice is **not actively hosted**, prediction and explanation requests on this specific Space will trigger intentional connection errors (`🚨 [NETWORK ERROR]`). This application serves as an architectural pattern reference for remote API integration and error handling.
-
----
-
-### 🏛️ Architectural & Technical Limitations
-
-#### 1. Codebase Duplication & Schema Coupling
-* High redundancy exists between `Not_API/gradio_app.py` and `Use_API/gradio_app.py` regarding dynamic CSS strings, HTML iframe wrappers, form definitions, and error handling structures. Schema changes require synchronized updates across multiple scripts.
-
-#### 2. Single-Patient Transaction Constraint ($N=1$)
-* The input pipeline is hardcoded to single-record evaluation ($1 \times 6$ arrays). The system lacks batch processing interfaces, batch prediction endpoints, or CSV file upload workflows.
-
-#### 3. Synchronous Network Operations & Latency Bottlenecks
-* The API client (`Use_API/gradio_app.py`) employs blocking `requests.post()` calls sequentially inside callback routines. Under high user concurrency or network degradation, transactions risk reaching 15-second or 30-second network timeouts.
+| Symptom | Likely Cause | How to Fix |
+| :--- | :--- | :--- |
+| `[DATA ERROR] FileNotFoundError` at startup | Repository clone is incomplete or `Maternal-Health-Risk-Model/` was moved | Confirm all 3 artifact files exist inside `Maternal-Health-Risk-Model/` |
+| `AttributeError` or unpickling failure | Installed `scikit-learn` / `catboost` versions differ from `requirements.txt` | Recreate a clean venv and run `pip install -r requirements.txt` |
+| `[NETWORK ERROR]` or `404` in `Use_API/` | Default remote FastAPI Space is inactive (`HTTP 404`) | Run `Not_API/gradio_app.py` for live predictions, or change `MATERNAL_HEALTH_RISK_BASE_URL` |
+| LIME iframe appears blank or clipped | Browser blocked inline scripts or height needs scrolling | Scroll inside the 400px iframe container or inspect browser console |
+| Port `7860` already in use | Another Gradio app is running locally | Pass a different port with `PORT=7861 python Not_API/gradio_app.py` |
 
 ---
 
-### 🩺 Runtime & Clinical Domain Limitations
-
-#### 1. Geographic & Demographic Sample Constraints
-* The model's underlying dataset is anchored on 452 total unique records collected from rural clinical sites in Bangladesh (361 of which were used for training). Feature distributions (e.g., physiological baselines for blood pressure and glucose) may not generalize to wider international demographic profiles or alternative clinical contexts.
-
-#### 2. Mid-Risk Decision Boundary Ambiguity
-* The CatBoost estimator exhibits notable classification error on the "Mid Risk" class ($F_1 \approx 0.29$). Intermediate clinical vitals frequently overlap with lower High-Risk or upper Low-Risk distributions, creating sensitivity gaps for mid-tier risk patient classification.
-
-#### 3. Governance, Authentication & Compliance Requirements
-* The demonstration software lacks API token validation, rate-limiting headers, user role-based access controls (RBAC), audit logging, or HIPAA/GDPR data privacy controls. It is designed exclusively for research, architectural prototyping, and demonstration purposes.
+## 💪 Strengths
+* **Readable original-unit LIME explanations.** Inverse-transforming the background data before constructing `LimeTabularExplainer` means feature thresholds appear in intuitive clinical units (`mmHg`, `mmol/L`, `°F`) rather than opaque standardized z-scores, which makes local explanations far easier to review and explain.
+* **Clean architectural comparison in Gradio.** Keeping both a monolithic direct engine (`Not_API/`) and a decoupled REST client (`Use_API/`) over identical inputs and outputs illustrates real deployment trade-offs in dependency footprint, latency, error handling, and iframe isolation inside a single repository.
+* **Safe, themed D3.js rendering.** Escaping LIME HTML with `html.escape()` inside a sandboxed `<iframe srcdoc>` plus targeted dark-mode CSS overrides ensures interactive visualizations render crisply without tripping Gradio's script sanitization rules.
+* **Portable, zero-key reproducibility.** Dynamic `MODEL_DIR` resolution via `pathlib.Path`, pinned `requirements.txt`, and committed model artifacts let anyone clone and launch the working monolithic app in minutes from either the repository root or `Not_API/`.
 
 ---
+
+## ⚠️ System Limitations
+
+### 🏗️ Architectural Limitations
+* **Inactive legacy backend & gated client Space.** The remote FastAPI backend referenced by `Use_API/gradio_app.py` (`https://silvio0-maternal-health-api.hf.space`) currently returns `HTTP 404`, and the `Silvio0/maternal-risk-gradio-use-api` Hugging Face Space is not publicly accessible (`HTTP 401`). Only the monolithic `Not_API/` Space is actively running live inference.
+* **Code duplication across editions.** Dark-mode CSS overrides, iframe wrapper markup, `gr.Number` bounds, launch configuration, and error-routing blocks are duplicated between `Not_API/gradio_app.py` and `Use_API/gradio_app.py`, so schema or styling updates must be applied in both files manually.
+* **Single-patient constraint (`N=1`).** Both interfaces accept one manual profile per request and do not support batch CSV uploads, bulk triage tables, or downloadable prediction reports.
+* **Sequential blocking HTTP requests.** `Use_API/gradio_app.py` runs `requests.post(/predict)` and `requests.post(/explain)` synchronously inside the callback, increasing latency and timeout exposure under slow networks or concurrent usage.
+
+### 🔬 Runtime & Domain Limitations
+* **Small, geographically narrow dataset.** Model weights come from `452` cleaned unique patient rows (`361` train, `91` test) collected from rural healthcare centers in Bangladesh. Physiological baselines and label distributions may not generalize to other countries or hospital systems without fresh local validation.
+* **Mid Risk boundary overlap (`F1 ≈ 0.29`).** The **Mid Risk** class overlaps heavily with both Low Risk and High Risk across age, blood pressure, and glucose measurements, causing notably lower sensitivity and precision on mid-tier predictions compared with the two extreme classes.
+* **No clinical calibration or causality.** Probability values represent relative model confidence learned from a compact historical benchmark, and LIME weights describe local *classifier* behavior rather than medical cause and effect.
+* **No authentication, rate limiting, or compliance controls.** Built solely as an educational portfolio demonstration, the app omits API token authentication, request throttling, audit logging, and HIPAA/GDPR compliance safeguards.
+
+---
+
+## 💡 Suggestions
+
+### For Users
+Use this app to explore how routine vital signs move both the three-class probabilities and the original-unit LIME weights, never as a medical checkup. Read all three probability bars in `gr.Label` alongside the top class, especially when **Mid Risk** sits close to **Low Risk** or **High Risk**. Avoid submitting personally identifiable health data into public demos hosted on shared infrastructure.
+
+### For Future Development
+* **Extract shared Gradio UI and CSS helpers** into a common module imported by both `Not_API/` and `Use_API/` so iframe styling, input bounds, and error routing only have to be maintained in one place.
+* **Redeploy the FastAPI backend and switch to async requests** (reading `MATERNAL_HEALTH_RISK_BASE_URL` from an environment variable) so `Use_API/` can run live side by side with `Not_API/` and execute `/predict` and `/explain` concurrently with lower total latency.
+* **Add batch CSV upload and downloadable triage reports** so researchers can evaluate entire tables of clinical records, compare error patterns across risk tiers, and export predictions with summary metrics.
+* **Benchmark LIME against SHAP** on identical test patients to verify whether both explainability frameworks agree on the dominant risk drivers, particularly around borderline **Mid Risk** cases.
+* **Add automated smoke tests in CI** verifying artifact loading, prediction flattening, probability sums, `gr.Error` routing, and escaped LIME iframe generation after future dependency updates.
+
+---
+
+## ✅ Conclusion
+
+**Maternal Health Risk Predictor (Gradio Edition)** brings together a tuned 3-class CatBoost pipeline, original-unit LIME explainability rendered safely inside a dark-mode sandboxed iframe, and a side-by-side comparison of monolithic versus FastAPI microservice serving in Gradio. Keeping portable local artifacts, pinned dependencies, and honest disclosures around the inactive legacy backend and **Mid Risk** overlap makes the project easy to launch, straightforward to inspect, and clear about the boundary between an educational showcase and a production clinical tool.
+
+---
+
+## 📄 License
+
+This project is licensed under the **MIT License**, which allows you to use, copy, modify, and share the code as long as the copyright notice and the license text are kept with it. The software is provided without any warranty. See the [LICENSE](LICENSE) file for the full terms, which are the authoritative version. The license covers the code in this repository and does not turn the model's outputs into medical advice or confer separate rights over external datasets.
 
 ---
 **Author:** [Silvio Christian, Joe](https://github.com/viochris)
 
-*“Bridging the gap between machine learning performance, clinical interpretability, and robust deployment architectures.”*
+*"Bridging the gap between machine learning performance, clinical interpretability, and robust deployment architectures."*
